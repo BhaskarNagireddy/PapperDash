@@ -10,6 +10,7 @@ import {
   type OrderEvent,
   type OrderQuoteView,
   type OrderState,
+  type OrderStateChanged,
   type OrderView,
   type PrintSettings,
   type Role,
@@ -18,7 +19,7 @@ import { and, asc, desc, eq, lt } from 'drizzle-orm';
 import { Clock } from '../../platform/clock.js';
 import { APP_CONFIG, type AppConfig } from '../../platform/config.js';
 import { DB, type Db } from '../../platform/database.js';
-import { Outbox } from '../../platform/events.js';
+import { EventBus, Outbox } from '../../platform/events.js';
 import { humanCode, newId } from '../../platform/ids.js';
 import { Leases } from '../../platform/leases.js';
 import { PeriodicJob } from '../../platform/periodic.js';
@@ -26,6 +27,7 @@ import { DocumentsService } from '../documents/index.js';
 import { PricingService } from '../pricing/index.js';
 import { StationsService } from '../stations/index.js';
 import { orderStateHistory, orders } from './orders.schema.js';
+import { routePaidOrder } from './simulated-queue.js';
 
 type OrderRow = typeof orders.$inferSelect;
 
@@ -49,6 +51,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly clock: Clock,
     private readonly leases: Leases,
+    private readonly bus: EventBus,
     private readonly outbox: Outbox,
     private readonly documents: DocumentsService,
     private readonly pricing: PricingService,
@@ -56,6 +59,27 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (this.config.simulatedQueue && this.config.devPayments) {
+      this.bus.subscribe<OrderStateChanged>(
+        'orders.OrderStateChanged',
+        'orders.simulated-queue',
+        async ({ payload }) => {
+          if (payload.to !== 'Paid') return;
+          await routePaidOrder(
+            () => this.find(payload.orderId),
+            (id, method) => this.stations.problemFor(id, method),
+            async (order) => {
+              try {
+                await this.apply(order, 'Queued', { kind: 'system', block: 'orders' }, 'Simulated station queue');
+              } catch (error) {
+                if (!(error instanceof ConflictException) || (await this.find(order.id))?.state === 'Paid') throw error;
+              }
+            },
+          );
+        },
+        { transactional: false },
+      );
+    }
     // One instance runs it per interval; the lease outlives the interval so others skip rather than repeat it.
     this.expiryJob.start(this.config.expirySweepMs, () => this.leases.runExclusive('draft-expiry', this.config.expirySweepMs, () => this.expireDrafts()));
   }
