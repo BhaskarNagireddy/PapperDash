@@ -33,11 +33,11 @@ export function AdminDemand({ t }: { t: T }) {
     <section className={styles.panel} aria-label={t.demandTitle}>
       <h2 className="heading">{t.demandTitle}</h2>
       <p className="muted">Live waitlist storage (Netlify) — enter the admin token to view demand and export CSV/Excel for investors.</p>
-      <label>Admin token <input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></label>
+      <label>Admin token <input style={{minHeight:48,padding:"0 1rem"}} type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></label>
       <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-        <button type="button" onClick={() => void loadWithToken()}>View demand</button>
-        <button type="button" onClick={() => void download('entries')}>Export waitlist CSV/Excel</button>
-        <button type="button" onClick={() => void download('demand')}>Export demand CSV/Excel</button>
+        <button style={{minHeight:48,padding:"0 1rem"}} type="button" onClick={() => void loadWithToken()}>View demand</button>
+        <button style={{minHeight:48,padding:"0 1rem"}} type="button" onClick={() => void download('entries')}>Export waitlist CSV/Excel</button>
+        <button style={{minHeight:48,padding:"0 1rem"}} type="button" onClick={() => void download('demand')}>Export demand CSV/Excel</button>
       </div>
       {msg ? <p role="alert">{msg}</p> : null}
     </section>
@@ -53,10 +53,10 @@ export function AdminDemand({ t }: { t: T }) {
       <h2 className="heading">{t.demandTitle}</h2>
       <p className="muted">{t.demandIntro}</p>
       <p>{fill(t.demandTotal, { count: String(demand.total), surveyed: String(demand.surveyed) })}</p>
-      <label>Admin token <input type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></label>
+      <label>Admin token <input style={{minHeight:48,padding:"0 1rem"}} type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></label>
       <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-        <button type="button" onClick={() => void download('entries')}>Export waitlist CSV/Excel</button>
-        <button type="button" onClick={() => void download('demand')}>Export demand CSV/Excel</button>
+        <button style={{minHeight:48,padding:"0 1rem"}} type="button" onClick={() => void download('entries')}>Export waitlist CSV/Excel</button>
+        <button style={{minHeight:48,padding:"0 1rem"}} type="button" onClick={() => void download('demand')}>Export demand CSV/Excel</button>
       </div>
       {msg ? <p role="alert">{msg}</p> : null}
       {demand.surveyed === 0 ? <p className="muted">{t.demandEmpty}</p> : (

@@ -65,10 +65,11 @@ test.describe('photo prints', () => {
     expect(quote.photo.stationId).toBe(STATION.id);
   });
 
-  test('signed-out visitors are sent to log in first', async ({ page }) => {
+  test('signed-out visitors see ordering-closed waitlist CTA, not a generic error', async ({ page }) => {
     await mockApi(page);
     await page.goto('/en/photos');
-    await expect(page).toHaveURL(/\/en\/login\?next=\/en\/photos/);
+    await expect(page.getByText(/Photo ordering is not open yet/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Notify me' })).toHaveAttribute('href', '/en/waitlist');
   });
 });
 
