@@ -64,10 +64,11 @@ async function setup(page: Page, opts: { ordering?: boolean; stations?: unknown[
 const choosePdf = (page: Page, name = 'tenta.pdf') => page.locator('#file').setInputFiles({ name, mimeType: 'application/pdf', buffer: pdfWithPages(12) });
 
 test.describe('order step', () => {
-  test('visitors who are not signed in log in first and come back', async ({ page }) => {
+  test('signed-out visitors see ordering-closed waitlist CTA, not loading or login', async ({ page }) => {
     await mockApi(page);
     await page.goto('/sv/print');
-    await expect(page).toHaveURL('/sv/login?next=/sv/print');
+    await expect(page.getByText(/Beställningar är inte öppna ännu/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ställ dig på väntelistan' })).toHaveAttribute('href', '/sv/waitlist');
   });
 
   test('shows the page count and the price for this document, and re-prices as settings change', async ({ page }) => {
@@ -110,7 +111,7 @@ test.describe('order step', () => {
     await page.goto('/sv/print');
     await choosePdf(page);
     await expect(page.getByTestId('price-total')).toBeVisible();
-    await expect(page.getByText('Beställningar öppnar med våra första stationer i Lund och Malmö.')).toBeVisible();
+    await expect(page.getByText(/Beställningar är inte öppna ännu/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ställ dig på väntelistan' })).toHaveAttribute('href', '/sv/waitlist');
     await expect(page.getByRole('button', { name: 'Beställ' })).toHaveCount(0);
   });

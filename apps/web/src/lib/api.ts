@@ -32,6 +32,7 @@ export async function api<T>(path: string, init: RequestInit = {}, fetchImpl: Fe
   let res: Response;
   try {
     res = await fetchImpl(apiUrl(path), {
+      signal: init.signal ?? AbortSignal.timeout(8000),
       ...init,
       credentials: 'same-origin',
       headers: { accept: 'application/json', ...(init.body ? { 'content-type': 'application/json' } : {}), ...init.headers },

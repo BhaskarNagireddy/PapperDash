@@ -80,8 +80,8 @@ export function PhotoFlow({ locale, t }: { locale: Locale; t: T }) {
   const dragStart = useRef<{ x: number; y: number; positionX: number; positionY: number; width: number; height: number } | null>(null);
 
   useEffect(() => {
-    if (session.status === 'signed-out') router.replace(`/${locale}/login?next=/${locale}/photos`);
-  }, [session.status, router, locale]);
+    if (session.status === 'signed-out' && status?.ordering) router.replace(`/${locale}/login?next=/${locale}/photos`);
+  }, [session.status, status?.ordering, router, locale]);
 
   useEffect(() => {
     api<ServiceStatus>('/status').then(setStatus, () => setStatus({ ordering: false }));
@@ -199,7 +199,16 @@ export function PhotoFlow({ locale, t }: { locale: Locale; t: T }) {
     }
   };
 
-  if (session.status === 'error') return <Notice tone="error">{t.errors.generic}</Notice>;
+  if (((status && !status.ordering) || session.status === 'error') && session.status !== 'signed-in') {
+    return (
+      <>
+        <Notice tone="info">{t.photos.orderingClosed}</Notice>
+        <div className={forms.actions}>
+          <ButtonLink href={`/${locale}/waitlist`}>{t.photos.notifyMe}</ButtonLink>
+        </div>
+      </>
+    );
+  }
   if (session.status !== 'signed-in') return <p className="muted">{t.photos.loading}</p>;
   const user = session.user;
   const busy = phase.kind === 'uploading' || phase.kind === 'processing';

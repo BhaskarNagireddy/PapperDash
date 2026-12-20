@@ -63,3 +63,7 @@ a{transition:color .25s var(--ease),opacity .25s var(--ease)}
 main{animation:page-in .65s var(--ease) both}
 @keyframes page-in{from{transform:translateY(10px)}to{transform:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Netlify-injected badge must never overlay content/footer. */
+.netlify-badge,[class*='netlify-badge'],a[href*='netlify.com'][class*='badge']{display:none!important}
+body{padding-bottom:env(safe-area-inset-bottom)}
