@@ -22,11 +22,13 @@ test.describe('waitlist', () => {
     await page.goto('/sv/waitlist');
     await page.getByLabel('E-postadress').fill(' Eva@Example.se ');
     await page.getByLabel('Postnummer').fill('223 50');
+    await page.getByLabel(/Vad skulle du skriva ut/).selectOption('both');
+    await page.getByLabel(/Stad/).fill('Lund');
     await page.getByLabel(/Mejla mig en gång/).check();
     await page.getByRole('button', { name: 'Ställ dig på väntelistan' }).click();
     await expect(page.getByRole('status')).toContainText('Du står på listan');
     await expect(page.getByRole('status')).toContainText('eva@example.se');
-    expect(api.sent('POST /v1/waitlist')[0]?.body).toEqual({ email: 'eva@example.se', postcode: '22350', consent: true, locale: 'sv' });
+    expect(api.sent('POST /v1/waitlist')[0]?.body).toEqual({ email: 'eva@example.se', postcode: '22350', interest: 'both', city: 'Lund', consent: true, locale: 'sv' });
   });
 
   test('leaving needs a click, and the link’s token leaves the address bar', async ({ page }) => {
@@ -187,7 +189,7 @@ test.describe('account', () => {
     });
     await page.goto('/sv/account');
     await expect(page.getByText('Inte bekräftad')).toBeVisible();
-    await expect(page.getByText('Beställningar öppnar med vår första station i Lund.')).toBeVisible();
+    await expect(page.getByText('Beställningar öppnar med våra första stationer i Lund och Malmö. Ställ dig på väntelistan så mejlar vi dig.')).toBeVisible();
     await page.getByRole('button', { name: 'Skicka länken igen' }).click();
     await expect(page.getByText('Vi har skickat en ny länk. Titta i din inkorg.')).toBeVisible();
     expect(api.sent('POST /v1/auth/verify-email/resend')).toHaveLength(1);

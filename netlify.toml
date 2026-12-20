@@ -6,6 +6,7 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  PUBLIC_WEB_URL = "https://papperdash.se"
   # Set in Netlify UI (not here): CORE_URL=https://api.papperdash.se
   # PUBLIC_WEB_URL=https://papperdash.se  UPLOAD_ORIGIN=https://files.papperdash.se (if presigned uploads)
 

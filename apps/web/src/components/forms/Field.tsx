@@ -68,6 +68,19 @@ export function Checkbox({ label, error, ...input }: Omit<ComponentProps<'input'
   );
 }
 
+export function Select({ label, note, options, error, ...input }: Omit<ComponentProps<'select'>, 'id'> & { label: string; note?: string; options: { value: string; label: string }[]; error?: string }) {
+  const id = useId();
+  return (
+    <div className={styles.field}>
+      <label htmlFor={id} className={styles.label}>{label}{note ? <span className="muted"> ({note})</span> : null}</label>
+      <select id={id} {...input} className={styles.input} aria-invalid={error ? true : undefined}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {error ? <p className={styles.fieldError}>{error}</p> : null}
+    </div>
+  );
+}
+
 /** A form-level message. Errors interrupt (role="alert"); confirmations are announced politely. */
 export function Notice({ tone, children }: { tone: 'error' | 'success' | 'info'; children: ReactNode }) {
   return (

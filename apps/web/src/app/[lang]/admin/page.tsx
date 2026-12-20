@@ -1,3 +1,4 @@
+import { AdminDemand } from '@/components/admin/AdminDemand';
 import { AdminOrders } from '@/components/admin/AdminOrders';
 import { currentLocale, getMessages } from '@/i18n/dictionaries';
 import { pageMetadata } from '@/i18n/metadata';
@@ -11,6 +12,7 @@ export default async function Page() {
       <div style={{ display: 'grid', gap: 'var(--space-4)', paddingBlock: 'var(--space-8)' }}>
         <h1 className="title">{t.admin.title}</h1>
         <p className="muted">{t.admin.intro}</p>
+        <AdminDemand t={t.admin} />
         <AdminOrders locale={locale} t={t.admin} />
       </div>
     </div>

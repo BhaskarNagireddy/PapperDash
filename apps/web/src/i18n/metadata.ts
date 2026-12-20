@@ -12,6 +12,7 @@ export async function pageMetadata(path: string, title: (t: Messages) => string,
   return {
     title: `${title(t)} — PapperDash`,
     alternates: { canonical: `/${locale}/${path}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}/${path}`])) },
+    openGraph: { title: `${title(t)} — PapperDash`, url: `/${locale}/${path}`, siteName: 'PapperDash', type: 'website' },
     ...(index ? {} : { robots: { index: false, follow: false } }),
   };
 }
