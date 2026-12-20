@@ -199,7 +199,7 @@ export function PhotoFlow({ locale, t }: { locale: Locale; t: T }) {
     }
   };
 
-  if ((status && !status.ordering) || session.status === 'error') {
+  if (((status && !status.ordering) || session.status === 'error') && session.status !== 'signed-in') {
     return (
       <>
         <Notice tone="info">{t.photos.orderingClosed}</Notice>

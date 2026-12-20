@@ -96,7 +96,7 @@ export function PrintFlow({ locale, t }: { locale: Locale; t: T }) {
     // inputKey stands for input: re-price only when the choices really change, not on every new object.
   }, [inputKey, t.errors]);
 
-  if ((status && !status.ordering) || session.status === 'error') {
+  if (((status && !status.ordering) || session.status === 'error') && session.status !== 'signed-in') {
     return (
       <>
         <Notice tone="info">{t.print.orderingClosed}</Notice>
