@@ -59,6 +59,22 @@ describe('simulated queue through checkout and the outbox', () => {
     const order = await checkout('walk-up', id);
     await stations.upsert(id, { ...station, active: false });
     await order.pay();
+    const orders = h.app.get(OrdersService);
+    await orders.tickSimulator();
     expect(await order.states()).toEqual(['AwaitingPayment', 'Paid']);
+
+    await stations.upsert(id, { ...station, active: true });
+    await orders.tickSimulator();
+    expect(await order.states()).toEqual(['AwaitingPayment', 'Paid', 'Queued']);
+    await orders.tickSimulator();
+    await stations.upsert(id, { ...station, active: false });
+    await orders.tickSimulator();
+    expect(await order.states()).toEqual(['AwaitingPayment', 'Paid', 'Queued', 'Printing']);
+
+    await stations.upsert(id, { ...station, active: true });
+    await orders.tickSimulator();
+    await orders.tickSimulator();
+    await h.flush();
+    expect(await order.states()).toEqual(['AwaitingPayment', 'Paid', 'Queued', 'Printing', 'Printed']);
   });
 });
