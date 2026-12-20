@@ -15,7 +15,7 @@ import {
   type PrintSettings,
   type Role,
 } from '@papperdash/contracts';
-import { and, asc, desc, eq, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt } from 'drizzle-orm';
 import { Clock } from '../../platform/clock.js';
 import { APP_CONFIG, type AppConfig } from '../../platform/config.js';
 import { DB, type Db } from '../../platform/database.js';
@@ -44,6 +44,7 @@ export class InvalidTransitionError extends ConflictException {
 @Injectable()
 export class OrdersService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(OrdersService.name);
+  private readonly simulator = new PeriodicJob('Station simulator', this.log);
   private readonly expiryJob = new PeriodicJob('Draft expiry', this.log);
 
   constructor(
@@ -60,22 +61,15 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (this.config.simulatedQueue && this.config.devPayments) {
+      // Tests disable background timers and advance the simulator explicitly.
+      const interval = this.config.outboxPollMs > 0 ? 5000 : 0;
+      this.simulator.start(interval, () => this.leases.runExclusive('station-simulator', interval, () => this.tickSimulator()));
       this.bus.subscribe<OrderStateChanged>(
         'orders.OrderStateChanged',
         'orders.simulated-queue',
         async ({ payload }) => {
           if (payload.to !== 'Paid') return;
-          await routePaidOrder(
-            () => this.find(payload.orderId),
-            (id, method) => this.stations.problemFor(id, method),
-            async (order) => {
-              try {
-                await this.apply(order, 'Queued', { kind: 'system', block: 'orders' }, 'Simulated station queue');
-              } catch (error) {
-                if (!(error instanceof ConflictException) || (await this.find(order.id))?.state === 'Paid') throw error;
-              }
-            },
-          );
+          await this.simulateOrder(payload.orderId, 'Paid');
         },
         { transactional: false },
       );
@@ -84,8 +78,47 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     this.expiryJob.start(this.config.expirySweepMs, () => this.leases.runExclusive('draft-expiry', this.config.expirySweepMs, () => this.expireDrafts()));
   }
 
-  onModuleDestroy() {
-    return this.expiryJob.stop();
+  async onModuleDestroy() {
+    await Promise.all([this.expiryJob.stop(), this.simulator.stop()]);
+  }
+
+  /** Resume from persisted state, including orders paid while a station was offline.
+   * Keyset pagination keeps unavailable stations from starving later orders. */
+  async tickSimulator(): Promise<void> {
+    if (!this.config.simulatedQueue || !this.config.devPayments) return;
+    let cursor = '';
+    for (;;) {
+      const rows = await this.db
+        .select({ id: orders.id, state: orders.state })
+        .from(orders)
+        .where(and(gt(orders.id, cursor), inArray(orders.state, ['Paid', 'Queued', 'Printing']), inArray(orders.fulfilment, ['walk-up', 'locker'])))
+        .orderBy(asc(orders.id))
+        .limit(100);
+      for (const row of rows) {
+        cursor = row.id;
+        await this.simulateOrder(row.id, row.state);
+      }
+      if (rows.length < 100) return;
+    }
+  }
+
+  private async simulateOrder(id: string, expected: string): Promise<void> {
+    const row = await this.find(id);
+    if (!row || row.state !== expected) return;
+    const advance = async (to: OrderState) => {
+      try {
+        await this.apply(row, to, { kind: 'system', block: 'orders' }, 'Simulated station');
+      } catch (error) {
+        if (!(error instanceof ConflictException) || (await this.find(id))?.state === expected) throw error;
+      }
+    };
+    if (expected === 'Paid') {
+      return routePaidOrder(async () => row, (station, method) => this.stations.problemFor(station, method), () => advance('Queued'));
+    }
+    if (!row.stationId || (row.fulfilment !== 'locker' && row.fulfilment !== 'walk-up')) return;
+    if (await this.stations.problemFor(row.stationId, row.fulfilment)) return;
+    if (expected === 'Queued') await advance('Printing');
+    if (expected === 'Printing') await advance('Printed');
   }
 
   async create(user: CurrentUser, input: CreateOrderInput): Promise<OrderView> {
