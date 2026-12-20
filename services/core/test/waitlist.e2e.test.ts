@@ -47,6 +47,20 @@ describe('waitlist', () => {
     expect(leaveToken('leave@example.se')).not.toBe(token);
   });
 
+  it('stores survey answers and reports aggregate demand to staff only', async () => {
+    const { IdentityService } = await import('../src/blocks/identity/index.js');
+    await h.http().post('/v1/waitlist').send({ email: 'survey@example.se', locale: 'en', postcode: '22350', interest: 'both', frequency: 'monthly', fulfilment: 'locker', city: 'Lund', consent: true }).expect(202);
+    await h.http().get('/v1/admin/waitlist/demand').expect(401);
+    const customer = await signUp(h, 'demand-customer@example.se');
+    await h.http().get('/v1/admin/waitlist/demand').set('Authorization', `Bearer ${customer.token}`).expect(403);
+    const staff = await signUp(h, 'demand-staff@papperdash.se');
+    await h.app.get(IdentityService).setRoles(staff.user.id, ['support']);
+    const res = await h.http().get('/v1/admin/waitlist/demand').set('Authorization', `Bearer ${staff.token}`).expect(200);
+    expect(res.body.interest.both).toBeGreaterThanOrEqual(1);
+    expect(res.body.cities).toContainEqual({ city: 'Lund', count: 1 });
+    expect(JSON.stringify(res.body)).not.toContain('survey@example.se');
+  });
+
   it('limits sign-ups per network', async () => {
     const limited = await startHarness({ config: { rateLimits: { ...DEFAULT_RATE_LIMITS, waitlistPerIp: { max: 2, windowMs: 3600_000 } } } });
     try {

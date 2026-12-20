@@ -11,6 +11,11 @@ describe('JoinWaitlistInput', () => {
     expect(JoinWaitlistInput.safeParse({ email: 'eva@example.se' }).success).toBe(false);
   });
 
+  it('accepts optional survey answers and rejects unknown ones', () => {
+    expect(JoinWaitlistInput.parse({ email: 'eva@example.se', consent: true, interest: 'both', frequency: 'monthly', fulfilment: 'locker', city: ' Lund ' })).toMatchObject({ interest: 'both', frequency: 'monthly', fulfilment: 'locker', city: 'Lund' });
+    expect(JoinWaitlistInput.safeParse({ email: 'eva@example.se', consent: true, interest: 'everything' }).success).toBe(false);
+  });
+
   it('accepts only Swedish postcodes', () => {
     expect(JoinWaitlistInput.safeParse({ email: 'eva@example.se', postcode: '2235', consent: true }).success).toBe(false);
     expect(JoinWaitlistInput.safeParse({ email: 'eva@example.se', postcode: 'SW1A 1AA', consent: true }).success).toBe(false);

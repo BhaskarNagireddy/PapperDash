@@ -16,7 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t.meta.title,
     description: t.meta.description,
-    metadataBase: new URL(process.env.PUBLIC_WEB_URL ?? 'http://localhost:3000'),
+    metadataBase: new URL(process.env.PUBLIC_WEB_URL ?? 'https://papperdash.se'),
+    openGraph: { title: t.meta.title, description: t.meta.description, url: `/${locale}`, siteName: 'PapperDash', locale: locale === 'sv' ? 'sv_SE' : 'en_GB', type: 'website' },
+    twitter: { card: 'summary', title: t.meta.title, description: t.meta.description },
     alternates: { canonical: `/${locale}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}`])) },
   };
 }

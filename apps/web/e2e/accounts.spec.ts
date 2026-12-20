@@ -22,11 +22,13 @@ test.describe('waitlist', () => {
     await page.goto('/sv/waitlist');
     await page.getByLabel('E-postadress').fill(' Eva@Example.se ');
     await page.getByLabel('Postnummer').fill('223 50');
+    await page.getByLabel(/Vad skulle du skriva ut/).selectOption('both');
+    await page.getByLabel(/Stad/).fill('Lund');
     await page.getByLabel(/Mejla mig en gång/).check();
     await page.getByRole('button', { name: 'Ställ dig på väntelistan' }).click();
     await expect(page.getByRole('status')).toContainText('Du står på listan');
     await expect(page.getByRole('status')).toContainText('eva@example.se');
-    expect(api.sent('POST /v1/waitlist')[0]?.body).toEqual({ email: 'eva@example.se', postcode: '22350', consent: true, locale: 'sv' });
+    expect(api.sent('POST /v1/waitlist')[0]?.body).toEqual({ email: 'eva@example.se', postcode: '22350', interest: 'both', city: 'Lund', consent: true, locale: 'sv' });
   });
 
   test('leaving needs a click, and the link’s token leaves the address bar', async ({ page }) => {

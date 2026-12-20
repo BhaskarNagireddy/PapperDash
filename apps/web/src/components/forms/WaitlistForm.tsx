@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import type { Messages } from '@/i18n/en';
 import { api } from '@/lib/api';
 import { fill, validate } from '@/lib/errors';
-import { Checkbox, Field, Notice } from './Field';
+import { Checkbox, Field, Notice, Select } from './Field';
 import { SubmitButton } from './SubmitButton';
 import styles from './forms.module.css';
 import { useSubmit } from './useSubmit';
@@ -20,7 +20,8 @@ export function WaitlistForm({ locale, t }: { locale: Locale; t: T }) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const postcode = String(form.get('postcode') ?? '').trim();
-    const input = { email: form.get('email'), postcode: postcode || undefined, consent: form.get('consent') === 'on', locale };
+    const pick = (name: string) => { const v = String(form.get(name) ?? '').trim(); return v || undefined; };
+    const input = { email: form.get('email'), postcode: postcode || undefined, interest: pick('interest'), frequency: pick('frequency'), fulfilment: pick('fulfilment'), city: pick('city'), consent: form.get('consent') === 'on', locale };
     void run(async () => {
       const checked = validate(JoinWaitlistInput, input, t.errors);
       if (!checked.ok) return setError(checked.error);
@@ -41,6 +42,11 @@ export function WaitlistForm({ locale, t }: { locale: Locale; t: T }) {
     <form className={styles.form} onSubmit={onSubmit} noValidate>
       <Field label={t.form.email} name="email" type="email" autoComplete="email" inputMode="email" required error={error.fields.email} />
       <Field label={t.waitlist.postcode} note={t.form.optional} hint={t.waitlist.postcodeHint} name="postcode" autoComplete="postal-code" inputMode="numeric" error={error.fields.postcode} />
+      <p className="small muted">{t.waitlist.surveyIntro}</p>
+      <Select label={t.waitlist.interest} note={t.form.optional} name="interest" defaultValue="" options={[{ value: '', label: t.waitlist.notSaying }, { value: 'documents', label: t.waitlist.interestDocuments }, { value: 'photos', label: t.waitlist.interestPhotos }, { value: 'both', label: t.waitlist.interestBoth }]} error={error.fields.interest} />
+      <Select label={t.waitlist.frequency} note={t.form.optional} name="frequency" defaultValue="" options={[{ value: '', label: t.waitlist.notSaying }, { value: 'weekly', label: t.waitlist.frequencyWeekly }, { value: 'monthly', label: t.waitlist.frequencyMonthly }, { value: 'occasionally', label: t.waitlist.frequencyOccasionally }]} error={error.fields.frequency} />
+      <Select label={t.waitlist.fulfilment} note={t.form.optional} name="fulfilment" defaultValue="" options={[{ value: '', label: t.waitlist.notSaying }, { value: 'locker', label: t.waitlist.fulfilmentLocker }, { value: 'delivery', label: t.waitlist.fulfilmentDelivery }, { value: 'either', label: t.waitlist.fulfilmentEither }]} error={error.fields.fulfilment} />
+      <Field label={t.waitlist.city} note={t.form.optional} name="city" autoComplete="address-level2" maxLength={80} error={error.fields.city} />
       <Checkbox label={t.waitlist.consent} name="consent" required error={error.fields.consent} />
       {error.form ? <Notice tone="error">{error.form}</Notice> : null}
       <div className={styles.actions}>
