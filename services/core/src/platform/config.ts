@@ -26,6 +26,7 @@ const Env = z.object({
   EMAIL_FROM: z.string().min(3).optional(),
   SES_REGION: z.string().default('eu-north-1'),
   /** Placing orders. Off until the pilot station runs (ADR 0010): accounts, uploads and the waitlist work without it. */
+  SIMULATED_QUEUE: z.enum(['true', 'false']).default('false'),
   ORDERING_ENABLED: z
     .enum(['true', 'false'])
     .default('false')
@@ -51,6 +52,7 @@ export type AppConfig = {
   cookieSecure: boolean;
   /** False refuses new orders with 503 ordering_closed; the website shows the waitlist instead. */
   orderingEnabled: boolean;
+  simulatedQueue?: boolean;
   stationKeys: Record<string, string>;
   /** Accepted ID-token audiences per sign-in provider. An empty list disables that provider. */
   oauthAudiences: { google: string[]; apple: string[] };
@@ -133,6 +135,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig & { 
     port: e.PORT,
     publicWebUrl: e.PUBLIC_WEB_URL,
     cookieSecure: e.COOKIE_SECURE,
+    simulatedQueue: e.SIMULATED_QUEUE === 'true' && e.NODE_ENV !== 'production' && !e.STRIPE_SECRET_KEY && !e.STRIPE_WEBHOOK_SECRET,
     orderingEnabled: e.ORDERING_ENABLED,
     stationKeys: e.STATION_KEYS,
     oauthAudiences: { google: csv(e.GOOGLE_CLIENT_IDS), apple: csv(e.APPLE_CLIENT_IDS) },
