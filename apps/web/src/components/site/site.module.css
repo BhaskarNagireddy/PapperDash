@@ -11,5 +11,5 @@
 .footerNav{display:flex;flex-wrap:wrap;gap:.25rem}
 .footerLink{display:inline-flex;align-items:center;min-height:var(--target-min);padding:0 .9rem;color:var(--color-ink);font-weight:700;text-decoration:none;border-radius:999px;transition:background .3s var(--ease),transform .3s var(--ease)}
 .footerLink:hover{background:rgb(255 255 255/.85);transform:translateY(-1px)}
-@media(max-width:560px){.nav .navLink{padding:0 .55rem}}
+@media(max-width:640px){.nav .navLink{padding:0 .55rem}.nav .navLink:nth-child(-n+2){display:none}.headerInner{gap:.5rem}}
 @media(prefers-reduced-motion:reduce){.footerLink{transition:none}.footerLink:hover{transform:none}}

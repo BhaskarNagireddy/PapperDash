@@ -127,7 +127,7 @@ test.describe('admin console', () => {
     await mockApi(page, { 'GET /v1/admin/orders': () => ({ status: 401, body: { error: 'not_signed_in', message: 'x' } }) });
     await page.goto('/en/admin');
     await expect(page.getByRole('heading', { name: 'Sign in required' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/en/login?next=/en/admin');
+    await expect(page.locator('#main').getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/en/login?next=/en/admin');
   });
 
   test('a customer account gets the staff-only message, no order data', async ({ page }) => {

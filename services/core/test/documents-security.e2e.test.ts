@@ -42,12 +42,12 @@ describe('document security hooks', () => {
   it('strips image metadata from the printable copy', async () => {
     scanner.verdict = 'clean';
     const { token } = await signUp(h, 'exif@example.se');
-    const doc = await upload(h, token, pngWithText('GPS 59.3293 SECRET'), 'holiday.png', 'image/png');
+    const doc = await upload(h, token, pngWithText('GPS 59.3293 GPSDATA'), 'holiday.png', 'image/png');
     expect(doc.status).toBe('ready');
     const printKeys = [...h.storage.objects.keys()].filter((k) => k.startsWith('print/'));
     expect(printKeys.length).toBeGreaterThan(0);
     for (const key of printKeys) {
-      expect(h.storage.objects.get(key)!.body.includes(Buffer.from('SECRET'))).toBe(false);
+      expect(h.storage.objects.get(key)!.body.includes(Buffer.from('GPSDATA'))).toBe(false);
     }
   });
 

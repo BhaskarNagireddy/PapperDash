@@ -4,7 +4,7 @@
 .eyebrow{display:inline-flex;align-items:center;gap:.55rem;padding:.45rem .8rem;border:1px solid color-mix(in srgb,var(--color-ink) 12%,transparent);border-radius:999px;background:rgb(255 255 255/.65);backdrop-filter:blur(16px);font-size:.82rem;font-weight:750;letter-spacing:.02em}
 .eyebrow span{width:8px;height:8px;border-radius:50%;background:var(--color-dash);box-shadow:0 0 0 4px var(--color-dash-soft)}
 .heroTitle{font-size:clamp(3.2rem,8vw,6.7rem);line-height:.94;letter-spacing:-.055em;font-weight:850;max-width:10ch}
-.heroTitle span{display:block;color:transparent;background:linear-gradient(100deg,#7a6a00,#b28a00 45%,var(--color-info));-webkit-background-clip:text;background-clip:text}
+.heroTitle span{display:block;color:transparent;background:linear-gradient(100deg,#7a6a00,#8a6d00 45%,var(--color-info));-webkit-background-clip:text;background-clip:text}
 .heroBody{font-size:clamp(1.08rem,2vw,1.35rem);line-height:1.55;color:var(--color-ink-muted);max-width:38ch}
 .ctas{display:flex;flex-wrap:wrap;gap:.75rem}
 .soon{font-weight:700;color:var(--color-ink)}
@@ -49,6 +49,6 @@
 .lockerVisual i::after{content:'';position:absolute;right:12px;top:50%;width:8px;height:8px;border-radius:50%;background:var(--color-dash)}
 .finalCta{display:grid;justify-items:center;text-align:center;gap:1.5rem;padding-block:clamp(4rem,8vw,7rem)}
 .finalCta h2{font-size:clamp(2.4rem,6vw,5rem);line-height:1;letter-spacing:-.045em;max-width:12ch}
-@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes rise{from{transform:translateY(24px)}to{transform:none}}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
 @media(max-width:640px){.stage{min-height:500px}.floatA{left:0}.floatB{right:0}.hero{padding-top:2.5rem}}
