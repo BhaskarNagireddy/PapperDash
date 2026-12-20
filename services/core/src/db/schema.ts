@@ -8,3 +8,4 @@ export * from '../blocks/documents/documents.schema.js';
 export * from '../blocks/payments/payments.schema.js';
 export * from '../blocks/waitlist/waitlist.schema.js';
 export * from '../blocks/stations/stations.schema.js';
+export * from '../blocks/notifications/notifications.schema.js';

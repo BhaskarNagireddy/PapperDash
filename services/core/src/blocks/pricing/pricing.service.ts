@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
-import type { DomainEvent, Market, Money, PriceListInput, PriceListView, PriceTier, Quote, QuoteInput, QuoteLine } from '@papperdash/contracts';
+import { DEFAULT_PHOTO_PRICING, type DomainEvent, type FulfilmentMethod, type Market, type Money, type PhotoPricing, type PhotoSizeId, type PriceListInput, type PriceListView, type PriceTier, type Quote, type QuoteInput, type QuoteLine } from '@papperdash/contracts';
 import { and, desc, eq, lte } from 'drizzle-orm';
 import { Clock } from '../../platform/clock.js';
 import { DB, type Db } from '../../platform/database.js';
@@ -65,6 +65,27 @@ export class PricingService {
     return { priceListId: list.id, printedPages, lines, total: money(totalMinor), vat: money(vatMinor) };
   }
 
+  /**
+   * Prices a photo order from the active price list: cheapest combination of packs and single
+   * copies for the quantity, plus the configured delivery fee for home delivery. Admin-editable
+   * by publishing a new price list (PUT /admin/pricing/:market).
+   */
+  async quotePhoto(input: { market: Market; size: PhotoSizeId; quantity: number; fulfilment: FulfilmentMethod }) {
+    const list = await this.active(input.market);
+    const photo = list.photo;
+    const money = (amountMinor: number): Money => ({ amountMinor, currency: list.currency });
+    const printingMinor = cheapestPhotoMinor(photo, input.size, input.quantity);
+    const lines: QuoteLine[] = [
+      { kind: 'printing', description: `${input.quantity} photo print${input.quantity === 1 ? '' : 's'} ${input.size} cm`, amount: money(printingMinor) },
+    ];
+    if (input.fulfilment === 'delivery' && photo.deliveryMinor > 0) {
+      lines.push({ kind: 'delivery', description: 'Home delivery', amount: money(photo.deliveryMinor) });
+    }
+    const totalMinor = lines.reduce((sum, l) => sum + l.amount.amountMinor, 0);
+    const vatMinor = Math.round((totalMinor * list.vatRateBp) / (10_000 + list.vatRateBp));
+    return { priceListId: list.id, lines, total: money(totalMinor), vat: money(vatMinor) };
+  }
+
   /** Admin: publish a new price list for a market, effective immediately. */
   async publish(market: Market, input: PriceListInput, changedBy: string): Promise<PriceListView> {
     const now = this.clock.now();
@@ -94,6 +115,19 @@ function toView(r: Row): PriceListView {
     maxFileMb: r.maxFileMb,
     bwTiers: r.bwTiers as PriceTier[],
     colourTiers: (r.colourTiers as PriceTier[] | null) ?? null,
+    photo: (r.photo as PhotoPricing | null) ?? DEFAULT_PHOTO_PRICING,
     activeFrom: r.activeFrom.toISOString(),
   };
+}
+
+/** Cheapest way to print `quantity` copies: any mix of configured packs and singles (unbounded knapsack). */
+function cheapestPhotoMinor(photo: PhotoPricing, size: PhotoSizeId, quantity: number): number {
+  const single = photo.singleMinor[size];
+  const best = Array.from({ length: quantity + 1 }, (_, q) => q * single);
+  for (let q = 1; q <= quantity; q++) {
+    for (const pack of photo.packs) {
+      if (pack.quantity <= q) best[q] = Math.min(best[q]!, best[q - pack.quantity]! + pack.priceMinor);
+    }
+  }
+  return best[quantity]!;
 }

@@ -149,6 +149,8 @@ export async function startHarness(
           outboxPollMs: 0,
           retentionSweepMs: 0,
           expirySweepMs: 0,
+          // Tests explicitly use the pass-through scanner; production config refuses it (see config.ts).
+          malwareScanner: { mode: 'pass-through' },
           ...opts.config,
         },
       }),

@@ -4,3 +4,5 @@
 .details dt { font-weight: 600; }
 .details dd { margin: 0; }
 .total { font-weight: 800; font-size: var(--font-heading-size); }
+.order{padding-block:clamp(2.5rem,6vw,4.5rem)}
+.details{padding:clamp(1.4rem,3vw,2.2rem);border-radius:32px;background:rgb(255 255 255/.9);box-shadow:var(--shadow-soft);border:1px solid rgb(255 255 255/.95)}

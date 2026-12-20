@@ -44,3 +44,11 @@
 .chip::before { content: ''; width: 8px; height: 8px; border-radius: var(--radius-pill); background: currentColor; }
 .chipDone { color: var(--color-ink); }
 .chipWaiting { color: var(--color-ink-muted); }
+
+/* Premium forms */
+.shell{max-width:34rem;padding:clamp(1.6rem,4vw,2.6rem);margin-block:clamp(2rem,6vw,4.5rem);background:rgb(255 255 255/.86);border:1px solid rgb(255 255 255/.95);border-radius:36px;box-shadow:var(--shadow-lift),inset 0 1px 0 #fff;backdrop-filter:blur(22px)}
+.input{min-height:56px;padding:0 1rem;border-radius:16px;border-color:rgb(20 28 36/.14);background:rgb(255 255 255/.92);transition:border-color .3s var(--ease),box-shadow .3s var(--ease),transform .3s var(--ease)}
+.input:focus{border-color:var(--color-info);box-shadow:0 0 0 5px rgb(29 106 134/.14);outline:none}
+.label{letter-spacing:-.01em}
+.notice{border-radius:20px;padding:1rem 1.2rem;box-shadow:var(--shadow-soft)}
+.checkbox{accent-color:var(--color-ink)}

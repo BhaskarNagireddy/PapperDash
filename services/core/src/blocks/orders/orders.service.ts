@@ -2,7 +2,11 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import {
   canTransition,
   selectedPages,
+  type AdminOrderDetailView,
+  type AdminOrderTransitionInput,
   type CreateOrderInput,
+  type CreatePhotoOrderInput,
+  type PhotoOrderQuoteView,
   type CurrentUser,
   type FulfilmentMethod,
   type Money,
@@ -28,6 +32,7 @@ import { PricingService } from '../pricing/index.js';
 import { StationsService } from '../stations/index.js';
 import { orderStateHistory, orders } from './orders.schema.js';
 import { routePaidOrder } from './simulated-queue.js';
+import { simulatedLocker, simulatedStationPlan } from './simulated-station.js';
 
 type OrderRow = typeof orders.$inferSelect;
 
@@ -70,7 +75,11 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
             (id, method) => this.stations.problemFor(id, method),
             async (order) => {
               try {
-                await this.apply(order, 'Queued', { kind: 'system', block: 'orders' }, 'Simulated station queue');
+                let current = order;
+                for (const step of simulatedStationPlan(current.fulfilment as FulfilmentMethod, simulatedLocker(current.id))) {
+                  const view = await this.apply(current, step.to, { kind: 'system', block: 'orders' }, step.reason);
+                  current = (await this.find(view.id))!;
+                }
               } catch (error) {
                 if (!(error instanceof ConflictException) || (await this.find(order.id))?.state === 'Paid') throw error;
               }
@@ -101,7 +110,9 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       id: newId('ord'),
       reference: `PD-${humanCode(6)}`,
       customerId: user.id,
+      kind: 'document',
       documentId: input.documentId,
+      item: null,
       settings: input.settings,
       pages,
       fulfilment: input.fulfilment,
@@ -120,10 +131,131 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         type: 'orders.OrderCreated',
         version: 1,
         aggregateId: row.id,
-        payload: { orderId: row.id, customerId: user.id, fulfilment: input.fulfilment, stationId, documentId: input.documentId },
+        payload: { orderId: row.id, customerId: user.id, fulfilment: input.fulfilment, stationId, documentId: input.documentId, kind: 'document' },
       });
     });
     return toView(row);
+  }
+
+  /** Creates a persisted photo-print order referencing the customer's uploaded image document. */
+  async createPhoto(user: CurrentUser, input: CreatePhotoOrderInput): Promise<OrderView> {
+    if (!this.config.orderingEnabled) {
+      throw new ServiceUnavailableException({ error: 'ordering_closed', message: 'Ordering opens with our first station. Join the waitlist and we will email you.' });
+    }
+    if (!user.emailVerified) {
+      throw new ForbiddenException({ error: 'email_not_verified', message: 'Confirm your email address before placing an order. Check your inbox for the link.' });
+    }
+    const { stationId, total } = await this.preparePhoto(user, input);
+    const now = this.clock.now();
+    const row: OrderRow = {
+      id: newId('ord'),
+      reference: `PD-${humanCode(6)}`,
+      customerId: user.id,
+      kind: 'photo',
+      documentId: input.documentId,
+      item: input.photo,
+      settings: { colour: 'colour', duplex: false, copies: input.photo.quantity, paperSize: 'A4' },
+      pages: 1,
+      fulfilment: input.photo.fulfilment,
+      stationId,
+      state: 'Draft',
+      totalMinor: total.amountMinor,
+      currency: total.currency,
+      version: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.db.transaction(async (tx) => {
+      await tx.insert(orders).values(row);
+      await this.outbox.append<OrderEvent>(tx, {
+        type: 'orders.OrderCreated',
+        version: 1,
+        aggregateId: row.id,
+        payload: { orderId: row.id, customerId: user.id, fulfilment: input.photo.fulfilment, stationId, documentId: input.documentId, kind: 'photo' },
+      });
+    });
+    return toView(row);
+  }
+
+  async quotePhoto(user: CurrentUser, input: CreatePhotoOrderInput): Promise<PhotoOrderQuoteView> {
+    const { quote } = await this.preparePhoto(user, input);
+    return { photo: input.photo, ...quote };
+  }
+
+  private async preparePhoto(user: CurrentUser, input: CreatePhotoOrderInput) {
+    const stationId = await this.checkStation(user, input.photo.fulfilment, input.photo.stationId);
+    const { contentType } = await this.documents.getPrintable(user.id, input.documentId);
+    if (contentType !== 'image/jpeg' && contentType !== 'image/png') {
+      throw new BadRequestException({ error: 'photo_image_required', message: 'Upload a JPG or PNG photo to print.' });
+    }
+    const quote = await this.pricing.quotePhoto({ market: 'SE', size: input.photo.size, quantity: input.photo.quantity, fulfilment: input.photo.fulfilment });
+    return { stationId, quote, total: quote.total };
+  }
+
+  private async checkStation(user: CurrentUser, fulfilment: FulfilmentMethod, requested?: string): Promise<string | null> {
+    let stationId = requested ?? null;
+    if (user.stationId) {
+      if (fulfilment !== 'walk-up' || (stationId && stationId !== user.stationId)) {
+        throw new ForbiddenException({ error: 'station_session', message: 'At a station you can only print here. Use your phone for pickup or delivery orders.' });
+      }
+      stationId = user.stationId;
+    } else if (stationId) {
+      const problem = await this.stations.problemFor(stationId, fulfilment);
+      if (problem) throw new UnprocessableEntityException(problem);
+    }
+    return stationId;
+  }
+
+  /** Staff/admin: recent orders across customers, optionally filtered by state. For the admin console. */
+  async listForStaff(state?: OrderState, limit = 100): Promise<OrderView[]> {
+    const rows = await this.db
+      .select()
+      .from(orders)
+      .where(state ? eq(orders.state, state) : undefined)
+      .orderBy(desc(orders.createdAt))
+      .limit(Math.min(limit, 200));
+    return rows.map(toView);
+  }
+
+  /** Staff/admin console detail: the order plus its audit history. Role-gated at the controller and here. */
+  async detailForStaff(user: CurrentUser, orderId: string): Promise<AdminOrderDetailView> {
+    this.requireStaff(user);
+    const order = await this.getForUser(user, orderId);
+    const rows = await this.history(orderId);
+    return {
+      order,
+      history: rows.map((r) => ({
+        id: r.id,
+        orderId: r.orderId,
+        from: r.fromState as OrderState,
+        to: r.toState as OrderState,
+        actor: r.actor as OrderActor,
+        reason: r.reason,
+        at: r.at.toISOString(),
+      })),
+    };
+  }
+
+  /**
+   * Staff/admin console transition, through the same state machine as every other surface. The staff actor
+   * and reason land in the state history and the OrderStateChanged event (the audit trail). Money states are
+   * refused: Paid only comes from a confirmed payment and Refunded only from an issued refund
+   * (POST /admin/orders/:id/refunds), so the console can never fake either.
+   */
+  async transitionByStaff(user: CurrentUser, orderId: string, input: AdminOrderTransitionInput): Promise<OrderView> {
+    this.requireStaff(user);
+    if (input.to === 'Paid' || input.to === 'AwaitingPayment' || input.to === 'Refunded' || input.to === 'Draft') {
+      throw new UnprocessableEntityException({
+        error: 'staff_transition_forbidden',
+        message: `Staff cannot move an order to ${input.to}. Paid comes from a confirmed payment; use the refund endpoint for refunds.`,
+      });
+    }
+    await this.getForUser(user, orderId); // 404 for unknown orders, same as the customer view
+    return this.transition(orderId, input.to, { kind: 'staff', userId: user.id }, input.reason);
+  }
+
+  private requireStaff(user: CurrentUser): void {
+    if (!user.roles.some((r) => STAFF_ROLES.includes(r))) throw new ForbiddenException({ error: 'forbidden', message: 'You do not have access to this.' });
   }
 
   /**
@@ -137,17 +269,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 
   /** Validates an order and prices it: the station, the customer's own processed file, its page range, the price list. */
   private async prepare(user: CurrentUser, input: CreateOrderInput) {
-    // A session opened by scanning a station's QR code can only order at that station.
-    let stationId = input.stationId ?? null;
-    if (user.stationId) {
-      if (input.fulfilment !== 'walk-up' || (stationId && stationId !== user.stationId)) {
-        throw new ForbiddenException({ error: 'station_session', message: 'At a station you can only print here. Use your phone for pickup or delivery orders.' });
-      }
-      stationId = user.stationId;
-    } else if (stationId) {
-      const problem = await this.stations.problemFor(stationId, input.fulfilment);
-      if (problem) throw new UnprocessableEntityException(problem);
-    }
+    const stationId = await this.checkStation(user, input.fulfilment, input.stationId);
     // The file must be the customer's own and ready; the page range must exist in it; the price list must accept it.
     const { pageCount } = await this.documents.getPrintable(user.id, input.documentId);
     const selection = selectedPages(input.settings.pageRange, pageCount);
@@ -286,6 +408,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 function toView(r: OrderRow): OrderView {
   return {
     id: r.id,
+    kind: (r.kind as OrderView['kind']) ?? 'document',
+    photo: (r.item as OrderView['photo']) ?? null,
     reference: r.reference,
     customerId: r.customerId,
     documentId: r.documentId,

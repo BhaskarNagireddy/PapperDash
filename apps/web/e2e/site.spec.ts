@@ -6,7 +6,7 @@ test.describe('language', () => {
     await page.goto('/');
     await expect(page).toHaveURL(/\/sv$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'sv');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Skriv ut. Hämta.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Skriv ut. Hämta. Vackert enkelt.');
   });
 
   test('switching to English stays on the same page and is remembered on the next visit', async ({ page }) => {
@@ -14,7 +14,7 @@ test.describe('language', () => {
     await page.getByRole('link', { name: 'Switch to English' }).click();
     await expect(page).toHaveURL(/\/en$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Print it. Pick it up.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Print it. Pick it up. Beautifully simple.');
     await page.goto('/');
     await expect(page).toHaveURL(/\/en$/);
   });

@@ -312,6 +312,14 @@ export class IdentityService {
     });
   }
 
+  // ---------- Other blocks (public API) ----------
+
+  /** For notifications: where to email this customer, and in which language. Null when the account is gone. */
+  async contactFor(userId: string): Promise<{ email: string; locale: Locale } | null> {
+    const [row] = await this.db.select({ email: users.email, locale: users.locale }).from(users).where(eq(users.id, userId));
+    return row ? { email: row.email, locale: row.locale as Locale } : null;
+  }
+
   // ---------- Staff administration ----------
 
   async setRoles(userId: string, roles: Role[]): Promise<void> {

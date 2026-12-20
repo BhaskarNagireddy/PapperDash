@@ -1,0 +1,13 @@
+# PapperDash website on Netlify (Free). Backend (core) runs separately, e.g. lean EU VPS.
+# Do not deploy / change DNS without Bhaskar approval. Ordering stays closed (ORDERING_ENABLED=false on core).
+[build]
+  command = "pnpm --filter @papperdash/web... build"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Set in Netlify UI (not here): CORE_URL=https://api.papperdash.se
+  # PUBLIC_WEB_URL=https://papperdash.se  UPLOAD_ORIGIN=https://files.papperdash.se (if presigned uploads)
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

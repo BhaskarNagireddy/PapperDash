@@ -1,5 +1,6 @@
 import { ACCEPTED_FILE_TYPES, MAX_DOCUMENT_PAGES, type AcceptedContentType, type RejectionReason } from '@papperdash/contracts';
 import { kindOf, sniff } from './file-type.js';
+import { stripImageMetadata } from './metadata.js';
 import { officeToPdf } from './office.js';
 import { imageToPdf, inspectPdf } from './pdf.js';
 
@@ -10,16 +11,8 @@ export abstract class DocumentProcessor {
   abstract process(file: Buffer, declared: AcceptedContentType): Promise<ProcessResult>;
 }
 
-/** Port: malware scanning. The ClamAV adapter replaces the pass-through before production (see open questions). */
-export abstract class MalwareScanner {
-  abstract isClean(file: Buffer): Promise<boolean>;
-}
-
-export class PassThroughScanner extends MalwareScanner {
-  async isClean() {
-    return true;
-  }
-}
+// The malware-scanning port and its adapters live in scanner.ts; re-exported so existing imports keep working.
+export { ClamAvScanner, MalwareScanner, PassThroughScanner, type ScanResult } from './scanner.js';
 
 /** Runs in the core process today; moves into the sandboxed doc-worker container unchanged when load requires. */
 export class LocalDocumentProcessor extends DocumentProcessor {
@@ -43,7 +36,8 @@ export class LocalDocumentProcessor extends DocumentProcessor {
         pdf = file;
         converted = false;
       } else if (actual === 'png' || actual === 'jpeg') {
-        pdf = await imageToPdf(file, actual);
+        // Strip EXIF/metadata (GPS, timestamps, comments) so the printable copy a station handles is clean.
+        pdf = await imageToPdf(stripImageMetadata(file, actual), actual);
       } else {
         pdf = await this.convertOffice(file, actual);
       }

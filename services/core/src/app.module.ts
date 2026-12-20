@@ -2,6 +2,7 @@ import { Controller, DynamicModule, Get, Inject, Module, ServiceUnavailableExcep
 import { sql } from 'drizzle-orm';
 import { DocumentsModule } from './blocks/documents/index.js';
 import { IdentityModule } from './blocks/identity/index.js';
+import { NotificationsModule } from './blocks/notifications/index.js';
 import { OrdersModule } from './blocks/orders/index.js';
 import { PaymentsModule } from './blocks/payments/index.js';
 import { PricingModule } from './blocks/pricing/index.js';
@@ -56,7 +57,7 @@ export class AppModule {
   static forRoot(platform: PlatformOptions): DynamicModule {
     return {
       module: AppModule,
-      imports: [PlatformModule.forRoot(platform), IdentityModule, PricingModule, DocumentsModule, OrdersModule, PaymentsModule, WaitlistModule, StationsModule],
+      imports: [PlatformModule.forRoot(platform), IdentityModule, PricingModule, DocumentsModule, OrdersModule, PaymentsModule, WaitlistModule, StationsModule, NotificationsModule],
       controllers: [HealthController, StatusController],
     };
   }

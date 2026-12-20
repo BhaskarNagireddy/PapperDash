@@ -9,7 +9,11 @@ export const orders = ordersSchema.table(
     reference: text('reference').notNull().unique(),
     // IDs from other blocks are stored as plain values: no cross-schema foreign keys, so blocks stay separable.
     customerId: text('customer_id').notNull(),
+    /** 'document' | 'photo'. Photo orders reference an uploaded image document for storage/retention. */
+    kind: text('kind').notNull().default('document'),
     documentId: text('document_id').notNull(),
+    /** Photo print specification (size, finish, quantity, crop) for photo orders; null for documents. */
+    item: jsonb('item'),
     settings: jsonb('settings').notNull(),
     /** Pages printed per copy, after the page range is applied to the document. */
     pages: integer('pages').notNull(),

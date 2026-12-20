@@ -26,8 +26,35 @@ function tiersCover(tiers: PriceTier[], maxPages: number): string | null {
   return next - 1 === maxPages ? null : `Tiers end at ${next - 1} pages but the order limit is ${maxPages}`;
 }
 
+/** Photo print pricing, admin-editable with the rest of the price list. Prices include VAT. */
+export const PhotoPricing = z.object({
+  /** Single printed copy by size, minor units. */
+  singleMinor: z.object({
+    '10x15': z.int().min(0).max(100_000),
+    '13x18': z.int().min(0).max(100_000),
+    '15x15': z.int().min(0).max(100_000),
+  }),
+  /** Pack prices by quantity (any size); the cheapest pack/single combination prices an order. */
+  packs: z.array(z.object({ quantity: z.int().min(2).max(100), priceMinor: z.int().min(0).max(1_000_000) })).max(20),
+  /** Home-delivery fee charged by PapperDash for photo orders, minor units. */
+  deliveryMinor: z.int().min(0).max(100_000),
+});
+export type PhotoPricing = z.infer<typeof PhotoPricing>;
+
+/** Earlier agreed pricing, used until Bhaskar changes it in admin: singles 19/29/29 kr, packs 5/49, 10/79, 20/129 kr, delivery 39 kr. */
+export const DEFAULT_PHOTO_PRICING: PhotoPricing = {
+  singleMinor: { '10x15': 1900, '13x18': 2900, '15x15': 2900 },
+  packs: [
+    { quantity: 5, priceMinor: 4900 },
+    { quantity: 10, priceMinor: 7900 },
+    { quantity: 20, priceMinor: 12900 },
+  ],
+  deliveryMinor: 3900,
+};
+
 export const PriceListInput = z
   .object({
+    photo: PhotoPricing.default(DEFAULT_PHOTO_PRICING),
     currency: z.enum(['SEK', 'DKK', 'EUR']),
     /** VAT included in the prices, in basis points (2500 = 25 %). */
     vatRateBp: z.int().min(0).max(5000),
@@ -70,7 +97,7 @@ export type QuoteInput = z.infer<typeof QuoteInput>;
  * charges the delivery fee to the customer; it is never part of a PapperDash quote.
  */
 export interface QuoteLine {
-  kind: 'printing';
+  kind: 'printing' | 'delivery';
   description: string;
   amount: Money;
 }

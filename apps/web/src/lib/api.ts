@@ -24,7 +24,7 @@ type Fetch = typeof fetch;
 
 export function apiUrl(path: string, onServer = typeof window === 'undefined'): string {
   const p = path.startsWith('/') ? path : `/${path}`;
-  return onServer ? `${process.env.CORE_URL ?? 'http://localhost:4000'}/v1${p}` : `/v1${p}`;
+  return onServer ? `${(process.env.CORE_URL ?? 'http://localhost:4000').replace(/\/$/, '')}/v1${p}` : `/v1${p}`;
 }
 
 /** Calls the API and returns its JSON, or throws ApiError with the server's message (shown to the customer as is). */
