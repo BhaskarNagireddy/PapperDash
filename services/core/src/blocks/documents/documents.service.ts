@@ -164,14 +164,14 @@ export class DocumentsService implements OnModuleInit, OnModuleDestroy {
   // ---------- Other blocks (public API) ----------
 
   /** Used by orders: the document must belong to the customer and be ready to print. Returns its page count. */
-  async getPrintable(ownerId: string, documentId: string): Promise<{ pageCount: number }> {
+  async getPrintable(ownerId: string, documentId: string): Promise<{ pageCount: number; contentType: string }> {
     const [doc] = await this.db.select().from(documents).where(and(eq(documents.id, documentId), eq(documents.ownerId, ownerId)));
     if (!doc || doc.status === 'deleted') throw new NotFoundException({ error: 'document_not_found', message: 'That file is no longer available. Upload it again.' });
     if (doc.status !== 'ready') {
       const message = doc.status === 'rejected' ? REJECTION_REASONS[doc.rejectionReason as RejectionReason] : 'The file is still being prepared. Try again in a moment.';
       throw new ConflictException({ error: 'document_not_ready', message });
     }
-    return { pageCount: doc.pageCount! };
+    return { pageCount: doc.pageCount!, contentType: doc.contentType };
   }
 
   /** Used by fulfilment/stations: a 5-minute link to the printable PDF. Never shown to customers or couriers. */
@@ -188,7 +188,14 @@ export class DocumentsService implements OnModuleInit, OnModuleDestroy {
     const [doc] = await tx.select().from(documents).where(eq(documents.id, documentId));
     if (!doc || doc.status !== 'processing') return;
     const bytes = await this.storage.get(doc.sourceKey);
-    const result = (await this.scanner.isClean(bytes)) ? await this.processor.process(bytes, doc.contentType as AcceptedContentType) : ({ ok: false, reason: 'malware' } as const);
+    const scan = await this.scanner.scan(bytes);
+    if (scan === 'unavailable') {
+      // Fail closed: stay in 'processing' and let the outbox retry; never accept an unscanned file.
+      // Only the document ID is logged, never its name or contents.
+      this.log.warn(`Malware scanner unavailable for document ${doc.id}; will retry`);
+      throw new Error('malware scanner unavailable');
+    }
+    const result = scan === 'clean' ? await this.processor.process(bytes, doc.contentType as AcceptedContentType) : ({ ok: false, reason: 'malware' } as const);
     const now = this.clock.now();
 
     if (!result.ok) {

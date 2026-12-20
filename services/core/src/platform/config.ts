@@ -31,6 +31,14 @@ const Env = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /**
+   * Malware scanning of uploads. 'clamav' scans through a clamd daemon (CLAMD_HOST/CLAMD_PORT).
+   * 'pass-through' does not scan at all and is only allowed in development/test; production refuses it
+   * (and refuses to start with no scanner configured), so uploads are never silently unscanned live.
+   */
+  MALWARE_SCANNER: z.enum(['pass-through', 'clamav']).optional(),
+  CLAMD_HOST: z.string().min(1).optional(),
+  CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   GOOGLE_CLIENT_IDS: z.string().default(''),
   APPLE_CLIENT_IDS: z.string().default(''),
   STATION_KEYS: z
@@ -74,6 +82,12 @@ export type AppConfig = {
   retentionSweepMs: number;
   /** How often abandoned orders are cancelled and old rate-limit windows pruned; 0 disables the timer. */
   expirySweepMs: number;
+  /**
+   * Upload malware scanning. 'pass-through' never scans and exists only for development/test;
+   * loadConfig refuses it (or no scanner at all) in production. A configured clamd that cannot be
+   * reached fails closed: processing retries instead of accepting the file.
+   */
+  malwareScanner: { mode: 'pass-through' } | { mode: 'clamav'; host: string; port: number };
 };
 
 export interface RateLimits {
@@ -127,8 +141,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig & { 
       e.ORDERING_ENABLED && !(e.STRIPE_SECRET_KEY && e.STRIPE_WEBHOOK_SECRET) && 'ORDERING_ENABLED needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (customers could not pay)',
       !csv(e.CORS_ORIGINS).length && 'CORS_ORIGINS is required (the website origins allowed to call the API)',
       csv(e.CORS_ORIGINS).some((o) => !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o)) && 'CORS_ORIGINS entries must be exact https origins, never "*" or a path',
+      e.MALWARE_SCANNER !== 'clamav' && 'MALWARE_SCANNER=clamav is required (uploads must be malware-scanned; pass-through is development/test only)',
+      e.MALWARE_SCANNER === 'clamav' && !e.CLAMD_HOST && 'CLAMD_HOST is required when MALWARE_SCANNER=clamav',
     ].filter((p): p is string => !!p);
     if (problems.length) throw new UnsafeProductionConfigError(`Refusing to start in production:\n- ${problems.join('\n- ')}`);
+  }
+  if (e.MALWARE_SCANNER === 'clamav' && !e.CLAMD_HOST) {
+    throw new UnsafeProductionConfigError('CLAMD_HOST is required when MALWARE_SCANNER=clamav (refusing to fall back to no scanning)');
   }
   return {
     databaseUrl: e.DATABASE_URL,
@@ -152,6 +171,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig & { 
     outboxPollMs: 500,
     retentionSweepMs: 5 * 60 * 1000,
     expirySweepMs: 5 * 60 * 1000,
+    // Development/test default is the explicit pass-through; production was refused above unless clamav is set.
+    malwareScanner: e.MALWARE_SCANNER === 'clamav' ? { mode: 'clamav', host: e.CLAMD_HOST!, port: e.CLAMD_PORT } : { mode: 'pass-through' },
   };
 }
 

@@ -49,3 +49,17 @@ a { color: var(--color-info); text-underline-offset: 3px; }
 .skip-link:focus { top: var(--space-2); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Premium system layer: Apple-like hierarchy/whitespace, Linear/Stripe polish, Airbnb warmth — original PapperDash identity. */
+:root{--page-max:1240px;--radius-lg:28px;--radius-xl:40px;--shadow-soft:0 18px 50px rgb(20 28 36/.09);--shadow-lift:0 30px 80px rgb(20 28 36/.15);--ease:cubic-bezier(.22,1,.36,1)}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(circle at 12% -5%,#fff6b8 0,transparent 34rem),radial-gradient(circle at 92% 8%,#dff2f8 0,transparent 36rem),linear-gradient(180deg,#fbfaf7,var(--color-paper) 55%,#f3f0e8);min-height:100vh;-webkit-font-smoothing:antialiased}
+::selection{background:var(--color-dash);color:var(--color-ink)}
+a{transition:color .25s var(--ease),opacity .25s var(--ease)}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--color-info) 75%,white);outline-offset:3px;border-radius:8px}
+.display{font-size:clamp(2.6rem,6vw,5rem);line-height:.98;letter-spacing:-.045em}
+.title{font-size:clamp(1.8rem,3.5vw,2.6rem);line-height:1.08;letter-spacing:-.03em}
+.page{padding-inline:clamp(1.1rem,4vw,2.5rem)}
+main{animation:page-in .65s var(--ease) both}
+@keyframes page-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

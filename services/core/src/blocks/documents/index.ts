@@ -2,4 +2,6 @@
 export { DocumentsModule } from './documents.module.js';
 export { DocumentsService } from './documents.service.js';
 export { ObjectStorage, InMemoryObjectStorage } from './storage.js';
-export { DocumentProcessor, LocalDocumentProcessor, MalwareScanner } from './processing/processor.js';
+export { DocumentProcessor, LocalDocumentProcessor } from './processing/processor.js';
+export { ClamAvScanner, MalwareScanner, PassThroughScanner, type ScanResult } from './processing/scanner.js';
+export { stripImageMetadata } from './processing/metadata.js';

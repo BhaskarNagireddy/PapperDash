@@ -13,11 +13,11 @@ afterAll(async () => {
   await h.close();
 });
 
-async function checkout(fulfilment: 'locker' | 'walk-up', stationId: string) {
+async function checkout(fulfilment: 'locker' | 'walk-up' | 'delivery', stationId?: string) {
   const { token } = await signUp(h, `queue-${fulfilment}@example.se`);
   const documentId = await readyDocument(h, token, 3);
   const auth = `Bearer ${token}`;
-  const order = await h.http().post('/v1/orders').set('Authorization', auth).send({ documentId, settings: { copies: 1 }, fulfilment, stationId }).expect(201);
+  const order = await h.http().post('/v1/orders').set('Authorization', auth).send({ documentId, settings: { copies: 1 }, fulfilment, ...(stationId ? { stationId } : {}) }).expect(201);
   const id = order.body.id as string;
   const payment = await h.http().post(`/v1/orders/${id}/checkout`).set('Authorization', auth).expect(200);
   expect(payment.body.provider).toBe('dev');
@@ -28,6 +28,7 @@ async function checkout(fulfilment: 'locker' | 'walk-up', stationId: string) {
       await h.flush();
     },
     states: async () => (await h.app.get(OrdersService).history(id)).map((row) => row.toState),
+    history: async () => h.app.get(OrdersService).history(id),
   };
 }
 
@@ -35,7 +36,7 @@ describe('simulated queue through checkout and the outbox', () => {
   it('records one queue admission even when a second event reports the same payment', async () => {
     const order = await checkout('locker', STATION.id);
     await order.pay();
-    const expected = ['AwaitingPayment', 'Paid', 'Queued'];
+    const expected = ['AwaitingPayment', 'Paid', 'Queued', 'Printing', 'Printed', 'Ready'];
     expect(await order.states()).toEqual(expected);
 
     // A fresh event ID exercises the subscriber even with outbox deduplication.
@@ -49,6 +50,16 @@ describe('simulated queue through checkout and the outbox', () => {
     );
     await h.flush();
     expect(await order.states()).toEqual(expected);
+    expect((await order.history()).at(-1)?.reason).toMatch(/Packed in locker L-\d+; QR papperdash:\/\/collect\//);
+  });
+
+  it('simulates print, pack and courier delivery to completion', async () => {
+    const order = await checkout('delivery');
+    await order.pay();
+    expect(await order.states()).toEqual([
+      'AwaitingPayment', 'Paid', 'Queued', 'Printing', 'Printed',
+      'ReadyForCourier', 'OutForDelivery', 'Delivered', 'Completed',
+    ]);
   });
 
   it('rechecks station availability after checkout starts', async () => {

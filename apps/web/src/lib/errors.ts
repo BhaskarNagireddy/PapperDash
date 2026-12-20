@@ -91,6 +91,8 @@ export function toFormError(err: unknown, t: Errors): FormError {
       return { form: t.orderCancelled, fields: {} };
     case 'not_cancellable':
       return { form: t.notCancellable, fields: {} };
+    case 'photo_image_required':
+      return { form: t.photoImageRequired, fields: {} };
     case 'validation_failed':
       return { form: t.formHasErrors, fields: fieldErrors(err.issues ?? [], t) };
     default:

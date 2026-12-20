@@ -14,8 +14,9 @@ export async function routePaidOrder<T extends Candidate>(
   enqueue: (order: T) => Promise<void>,
 ): Promise<void> {
   const order = await read();
-  if (order?.state !== 'Paid' || !order.stationId) return;
-  if (order.fulfilment !== 'locker' && order.fulfilment !== 'walk-up') return;
+  if (order?.state !== 'Paid') return;
+  if (order.fulfilment === 'delivery') return enqueue(order);
+  if (!order.stationId || (order.fulfilment !== 'locker' && order.fulfilment !== 'walk-up')) return;
   if (await problemFor(order.stationId, order.fulfilment)) return;
   await enqueue(order);
 }

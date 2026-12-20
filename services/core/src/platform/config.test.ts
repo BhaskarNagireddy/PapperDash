@@ -10,6 +10,8 @@ const production = {
   S3_KMS_KEY_ID: 'arn:aws:kms:eu-north-1:123456789012:key/abc',
   EMAIL_FROM: 'PapperDash <no-reply@papperdash.se>',
   CORS_ORIGINS: 'https://papperdash.se, https://www.papperdash.se',
+  MALWARE_SCANNER: 'clamav',
+  CLAMD_HOST: 'clamd.internal',
 };
 
 describe('loadConfig', () => {
@@ -21,6 +23,8 @@ describe('loadConfig', () => {
     expect(c.rateLimits.loginFailures).toEqual({ max: 5, windowMs: 15 * 60 * 1000 });
     // Ordering stays off until someone turns it on for the pilot station (ADR 0010).
     expect(c.orderingEnabled).toBe(false);
+    // Development explicitly gets the pass-through scanner; production never does (below).
+    expect(c.malwareScanner).toEqual({ mode: 'pass-through' });
   });
 
   it('switches integrations on only when all their settings are present', () => {
@@ -67,10 +71,28 @@ describe('loadConfig', () => {
     ['Stripe when ordering is open', { ORDERING_ENABLED: 'true' }, /ORDERING_ENABLED needs STRIPE/],
     ['a CORS wildcard', { CORS_ORIGINS: '*' }, /exact https origins/],
     ['plain-http CORS origins', { CORS_ORIGINS: 'http://papperdash.se' }, /exact https origins/],
+    ['a malware scanner', { MALWARE_SCANNER: undefined }, /MALWARE_SCANNER=clamav is required/],
+    ['scanning switched off (pass-through)', { MALWARE_SCANNER: 'pass-through' }, /MALWARE_SCANNER=clamav is required/],
+    ['the clamd host', { CLAMD_HOST: undefined }, /CLAMD_HOST is required/],
     ['CORS origins with a path', { CORS_ORIGINS: 'https://papperdash.se/app' }, /exact https origins/],
   ])('refuses to start in production without %s', (_name, change, message) => {
     const env = { ...production, ...change };
     expect(() => loadConfig(env as NodeJS.ProcessEnv)).toThrow(UnsafeProductionConfigError);
     expect(() => loadConfig(env as NodeJS.ProcessEnv)).toThrow(message);
+  });
+});
+
+describe('malware scanner config', () => {
+  it('configures clamd when asked, in any environment', () => {
+    expect(loadConfig({ ...base, MALWARE_SCANNER: 'clamav', CLAMD_HOST: 'clamd', CLAMD_PORT: '3311' }).malwareScanner).toEqual({
+      mode: 'clamav',
+      host: 'clamd',
+      port: 3311,
+    });
+    expect(loadConfig(production).malwareScanner).toEqual({ mode: 'clamav', host: 'clamd.internal', port: 3310 });
+  });
+
+  it('never silently falls back to pass-through when clamav is asked for without a host', () => {
+    expect(() => loadConfig({ ...base, MALWARE_SCANNER: 'clamav' })).toThrow(/CLAMD_HOST is required/);
   });
 });

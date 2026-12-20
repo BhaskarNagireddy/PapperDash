@@ -18,6 +18,8 @@ export const priceLists = pricingSchema.table(
     bwTiers: jsonb('bw_tiers').notNull(),
     /** Null = colour not offered. */
     colourTiers: jsonb('colour_tiers'),
+    /** Photo print pricing (singles, packs, delivery). Null on rows seeded before photo pricing: defaults apply. */
+    photo: jsonb('photo'),
     activeFrom: timestamp('active_from', { withTimezone: true }).notNull(),
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

@@ -107,6 +107,11 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
    * send the customer to. Calling it again while that page is still open returns the same page.
    */
   async checkout(user: CurrentUser, orderId: string): Promise<CheckoutView> {
+    // Ordering closed means no new payments either, even for an order created before it closed
+    // (document and photo alike): the customer is never sent to a checkout we cannot fulfil.
+    if (!this.config.orderingEnabled) {
+      throw new ServiceUnavailableException({ error: 'ordering_closed', message: 'Ordering opens with our first station. Join the waitlist and we will email you.' });
+    }
     const provider = this.requireProvider();
     let order = await this.orders.getForUser(user, orderId);
     if (order.customerId !== user.id) throw new NotFoundException();

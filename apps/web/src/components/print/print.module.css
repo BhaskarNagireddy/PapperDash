@@ -39,3 +39,16 @@
 .price { display: grid; gap: var(--space-1); }
 .total { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--font-title-size); line-height: var(--font-title-line-height); }
 .total strong { font-weight: 800; }
+
+/* Premium print flow */
+.flow{gap:1.25rem;padding-block:clamp(2rem,5vw,4rem)}
+.section{padding:clamp(1.4rem,3.5vw,2.4rem);border-radius:32px;background:rgb(255 255 255/.88);border:1px solid rgb(255 255 255/.95);box-shadow:var(--shadow-soft),inset 0 1px 0 #fff;backdrop-filter:blur(18px)}
+.radio{padding:1.1rem 1.25rem;border-radius:22px;border-color:rgb(20 28 36/.1);transition:transform .35s var(--ease),border-color .35s var(--ease),box-shadow .35s var(--ease)}
+.radio:hover{transform:translateY(-2px);box-shadow:var(--shadow-soft)}
+.radioChecked{border-color:var(--color-ink);background:linear-gradient(145deg,#fff,#fffbe0);box-shadow:0 16px 40px rgb(20 28 36/.1)}
+.drop{padding:clamp(1.6rem,4vw,2.6rem);border-radius:28px;border-color:rgb(20 28 36/.22);background:linear-gradient(145deg,rgb(255 255 255/.9),#fffbe8);transition:transform .35s var(--ease),border-color .35s var(--ease),box-shadow .35s var(--ease)}
+.drop:hover{transform:translateY(-2px);box-shadow:var(--shadow-soft)}
+.dropActive{border-color:var(--color-info);box-shadow:0 0 0 6px rgb(29 106 134/.12)}
+.fileCard{padding:1rem 1.2rem;border-radius:20px;background:#fff;box-shadow:var(--shadow-soft)}
+.progress{height:10px;border-radius:99px;overflow:hidden}
+.total{font-size:clamp(2rem,4vw,3rem);letter-spacing:-.04em}

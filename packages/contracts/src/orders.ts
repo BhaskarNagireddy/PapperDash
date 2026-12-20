@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { DomainEvent } from './events.js';
 import type { Quote } from './pricing.js';
+import type { PhotoPrintInput } from './photos.js';
 
 export const FULFILMENT_METHODS = ['walk-up', 'locker', 'delivery'] as const;
 export type FulfilmentMethod = (typeof FULFILMENT_METHODS)[number];
@@ -134,8 +135,14 @@ export interface OrderQuoteView {
   quote: Quote;
 }
 
+export const ORDER_KINDS = ['document', 'photo'] as const;
+export type OrderKind = (typeof ORDER_KINDS)[number];
+
 export interface OrderView {
   id: string;
+  kind: OrderKind;
+  /** Photo print specification when kind is 'photo'; null for document orders. */
+  photo: PhotoPrintInput | null;
   /** Human-readable reference shown to customers, e.g. PD-7K3M9Q. */
   reference: string;
   customerId: string;
@@ -159,10 +166,34 @@ export type OrderActor =
 
 export type OrderCreated = DomainEvent<
   'orders.OrderCreated',
-  { orderId: string; customerId: string; fulfilment: FulfilmentMethod; stationId: string | null; documentId: string }
+  { orderId: string; customerId: string; fulfilment: FulfilmentMethod; stationId: string | null; documentId: string; kind?: OrderKind }
 >;
 export type OrderStateChanged = DomainEvent<
   'orders.OrderStateChanged',
   { orderId: string; from: OrderState; to: OrderState; actor: OrderActor; reason?: string }
 >;
 export type OrderEvent = OrderCreated | OrderStateChanged;
+
+/** Staff/admin console: move an order along the state machine, with a reason kept in the audit history. */
+export const AdminOrderTransitionInput = z.object({
+  to: z.enum(ORDER_STATES),
+  /** Why staff moved the order; stored in the state history and the OrderStateChanged event. */
+  reason: z.string().trim().min(3).max(500),
+});
+export type AdminOrderTransitionInput = z.infer<typeof AdminOrderTransitionInput>;
+
+export interface OrderHistoryEntry {
+  id: string;
+  orderId: string;
+  from: OrderState;
+  to: OrderState;
+  actor: OrderActor;
+  reason: string | null;
+  at: string;
+}
+
+/** Staff/admin console order detail: the order plus its full audit history. No document contents, ever. */
+export interface AdminOrderDetailView {
+  order: OrderView;
+  history: OrderHistoryEntry[];
+}

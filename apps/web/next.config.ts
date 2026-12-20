@@ -3,7 +3,7 @@ import type { NextConfig } from 'next';
 const isDev = process.env.NODE_ENV === 'development';
 
 /** Where the core API runs. In production CloudFront serves both from papperdash.se, so this is only a fallback. */
-const coreUrl = process.env.CORE_URL ?? 'http://localhost:4000';
+const coreUrl = (process.env.CORE_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 
 /**
  * The document bucket's origin (https://<bucket>.s3.eu-north-1.amazonaws.com). Browsers upload files straight to
@@ -34,8 +34,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ['@papperdash/contracts', '@papperdash/design-tokens'],
-  // One domain: the browser calls /v1/* on papperdash.se. In production CloudFront routes it to core before
-  // it reaches Next.js; in development and tests this rewrite forwards it, so the session cookie is first-party.
+  // One domain: the browser calls /v1/* on papperdash.se. On Netlify this rewrite proxies /v1 to the backend (CORE_URL, e.g. https://api.papperdash.se),
+  // so the session cookie stays first-party; same in development and tests.
   async rewrites() {
     return [{ source: '/v1/:path*', destination: `${coreUrl}/v1/:path*` }];
   },

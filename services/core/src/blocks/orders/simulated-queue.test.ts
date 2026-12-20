@@ -15,7 +15,7 @@ describe('simulated station queue', () => {
     expect(enqueue).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves unavailable, unassigned and courier orders untouched', async () => {
+  it('leaves unavailable and unassigned station orders untouched, but routes delivery', async () => {
     const enqueue = vi.fn(async () => undefined);
     for (const [stationId, fulfilment] of [['lund', 'walk-up'], [null, 'locker'], ['lund', 'delivery']] as const) {
       await routePaidOrder(
@@ -24,6 +24,6 @@ describe('simulated station queue', () => {
         enqueue,
       );
     }
-    expect(enqueue).not.toHaveBeenCalled();
+    expect(enqueue).toHaveBeenCalledTimes(1);
   });
 });

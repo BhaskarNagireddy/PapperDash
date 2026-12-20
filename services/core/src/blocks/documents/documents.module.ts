@@ -5,7 +5,8 @@ import { PricingModule } from '../pricing/index.js';
 import { DevUploadController } from './dev-upload.controller.js';
 import { DocumentsController } from './documents.controller.js';
 import { DocumentsService } from './documents.service.js';
-import { DocumentProcessor, LocalDocumentProcessor, MalwareScanner, PassThroughScanner } from './processing/processor.js';
+import { DocumentProcessor, LocalDocumentProcessor } from './processing/processor.js';
+import { ClamAvScanner, MalwareScanner, PassThroughScanner } from './processing/scanner.js';
 import { InMemoryObjectStorage, ObjectStorage, S3ObjectStorage } from './storage.js';
 
 @Module({
@@ -20,7 +21,13 @@ import { InMemoryObjectStorage, ObjectStorage, S3ObjectStorage } from './storage
       useFactory: (c: AppConfig) => (c.storage ? new S3ObjectStorage(c.storage) : new InMemoryObjectStorage()),
     },
     { provide: DocumentProcessor, useFactory: () => new LocalDocumentProcessor() },
-    { provide: MalwareScanner, useFactory: () => new PassThroughScanner() },
+    {
+      // ClamAV when configured; the pass-through only where loadConfig explicitly allowed it
+      // (development/test — production refuses to start without MALWARE_SCANNER=clamav).
+      provide: MalwareScanner,
+      inject: [APP_CONFIG],
+      useFactory: (c: AppConfig) => (c.malwareScanner.mode === 'clamav' ? new ClamAvScanner(c.malwareScanner.host, c.malwareScanner.port) : new PassThroughScanner()),
+    },
   ],
   exports: [DocumentsService],
 })

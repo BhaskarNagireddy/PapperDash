@@ -64,3 +64,13 @@ describe('CreateOrderInput', () => {
     expect(r('abc')).toBe(false);
   });
 });
+
+describe('AdminOrderTransitionInput', () => {
+  it('requires a known state and an audit reason', async () => {
+    const { AdminOrderTransitionInput } = await import('./orders.js');
+    expect(AdminOrderTransitionInput.safeParse({ to: 'Queued', reason: 'Station jam cleared' }).success).toBe(true);
+    expect(AdminOrderTransitionInput.safeParse({ to: 'Queued' }).success).toBe(false);
+    expect(AdminOrderTransitionInput.safeParse({ to: 'Queued', reason: 'x' }).success).toBe(false);
+    expect(AdminOrderTransitionInput.safeParse({ to: 'Shipped', reason: 'nope nope' }).success).toBe(false);
+  });
+});
