@@ -1,6 +1,7 @@
 # PapperDash website on Netlify (Free). Backend (core) runs separately, e.g. lean EU VPS.
 # Do not deploy / change DNS without Bhaskar approval. Ordering stays closed (ORDERING_ENABLED=false on core).
 [build]
+  functions = "apps/web/netlify/functions"
   command = "pnpm --filter @papperdash/web... build"
   publish = "apps/web/.next"
 
