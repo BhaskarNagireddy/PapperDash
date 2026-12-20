@@ -110,7 +110,7 @@ test.describe('order step', () => {
     await page.goto('/sv/print');
     await choosePdf(page);
     await expect(page.getByTestId('price-total')).toBeVisible();
-    await expect(page.getByText('Beställningar öppnar med våra första stationer i Lund och Malmö.')).toBeVisible();
+    await expect(page.getByText('Beställningar är inte öppna ännu.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ställ dig på väntelistan' })).toHaveAttribute('href', '/sv/waitlist');
     await expect(page.getByRole('button', { name: 'Beställ' })).toHaveCount(0);
   });
