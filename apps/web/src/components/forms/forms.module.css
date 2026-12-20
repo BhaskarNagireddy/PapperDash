@@ -52,3 +52,7 @@
 .label{letter-spacing:-.01em}
 .notice{border-radius:20px;padding:1rem 1.2rem;box-shadow:var(--shadow-soft)}
 .checkbox{accent-color:var(--color-ink)}
+
+.checkbox[aria-invalid='true']{outline:3px solid var(--color-danger);outline-offset:2px;border-radius:8px}
+.checkRow{align-items:center;min-height:var(--target-min)}
+.checkRow label{padding-top:0;cursor:pointer}

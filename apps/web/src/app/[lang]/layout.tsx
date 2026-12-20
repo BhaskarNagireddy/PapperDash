@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { LOCALES } from '@papperdash/contracts';
 import { SiteFooter } from '@/components/site/SiteFooter';
+import { ScrollToTop } from '@/components/site/ScrollToTop';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { currentLocale, getMessages } from '@/i18n/dictionaries';
 import { hanken, jetbrainsMono } from '../fonts';
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: LayoutProps<'/[lang]'>) {
         <a href="#main" className="skip-link">
           {t.site.skipToContent}
         </a>
+        <ScrollToTop />
         <SiteHeader />
         <main id="main">{children}</main>
         <SiteFooter />

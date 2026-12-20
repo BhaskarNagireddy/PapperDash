@@ -61,8 +61,8 @@ export function PrintFlow({ locale, t }: { locale: Locale; t: T }) {
   const placing = useSubmit(t.errors);
 
   useEffect(() => {
-    if (session.status === 'signed-out') router.replace(`/${locale}/login?next=/${locale}/print`);
-  }, [session.status, router, locale]);
+    if (session.status === 'signed-out' && status?.ordering) router.replace(`/${locale}/login?next=/${locale}/print`);
+  }, [session.status, status?.ordering, router, locale]);
 
   useEffect(() => {
     api<ServiceStatus>('/status').then(setStatus, () => setStatus({ ordering: false }));
@@ -96,6 +96,16 @@ export function PrintFlow({ locale, t }: { locale: Locale; t: T }) {
     // inputKey stands for input: re-price only when the choices really change, not on every new object.
   }, [inputKey, t.errors]);
 
+  if ((status && !status.ordering) || session.status === 'error') {
+    return (
+      <>
+        <Notice tone="info">{t.print.orderingClosed}</Notice>
+        <div className={forms.actions}>
+          <ButtonLink href={`/${locale}/waitlist`}>{t.print.joinWaitlist}</ButtonLink>
+        </div>
+      </>
+    );
+  }
   if (session.status !== 'signed-in') return <p className="muted">{t.print.loading}</p>;
   const user = session.user;
   const set = (patch: Partial<PrintChoices>) => setChoices((c) => ({ ...c, ...patch }));

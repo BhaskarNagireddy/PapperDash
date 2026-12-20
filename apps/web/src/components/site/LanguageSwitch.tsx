@@ -19,7 +19,7 @@ export function LanguageSwitch({ to, text, label }: { to: Locale; text: string; 
     document.cookie = `${LOCALE_COOKIE}=${to}; Path=/; Max-Age=${ONE_YEAR}; SameSite=Lax${secure}`;
   };
   return (
-    <Link href={switchLocale(pathname, to)} onClick={remember} className={styles.lang} hrefLang={to} lang={to} aria-label={label}>
+    <Link href={switchLocale(pathname, to)} scroll onClick={remember} className={styles.lang} hrefLang={to} lang={to} aria-label={label}>
       {text}
     </Link>
   );

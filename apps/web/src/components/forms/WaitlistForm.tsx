@@ -24,7 +24,16 @@ export function WaitlistForm({ locale, t }: { locale: Locale; t: T }) {
     const input = { email: form.get('email'), postcode: postcode || undefined, interest: pick('interest'), frequency: pick('frequency'), fulfilment: pick('fulfilment'), city: pick('city'), consent: form.get('consent') === 'on', locale };
     void run(async () => {
       const checked = validate(JoinWaitlistInput, input, t.errors);
-      if (!checked.ok) return setError(checked.error);
+      if (!checked.ok) {
+        setError(checked.error);
+        const first = Object.keys(checked.error.fields)[0];
+        requestAnimationFrame(() => {
+          const el = first ? document.querySelector<HTMLElement>(`[name="${first}"]`) : null;
+          el?.focus({ preventScroll: false });
+          el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        });
+        return;
+      }
       await api('/waitlist', { method: 'POST', body: JSON.stringify(checked.data) });
       setJoined(checked.data.email);
     });
