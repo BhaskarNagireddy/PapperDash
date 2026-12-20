@@ -189,7 +189,7 @@ test.describe('account', () => {
     });
     await page.goto('/sv/account');
     await expect(page.getByText('Inte bekräftad')).toBeVisible();
-    await expect(page.getByText('Beställningar öppnar med vår första station i Lund.')).toBeVisible();
+    await expect(page.getByText('Beställningar öppnar med våra första stationer i Lund och Malmö. Ställ dig på väntelistan så mejlar vi dig.')).toBeVisible();
     await page.getByRole('button', { name: 'Skicka länken igen' }).click();
     await expect(page.getByText('Vi har skickat en ny länk. Titta i din inkorg.')).toBeVisible();
     expect(api.sent('POST /v1/auth/verify-email/resend')).toHaveLength(1);

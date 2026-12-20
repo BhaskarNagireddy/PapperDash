@@ -49,7 +49,7 @@ test('sign up, confirm the email from the link, log in and out', async ({ page }
   await expect(page.getByText(address)).toBeVisible();
   await expect(page.getByText('Bekräftad', { exact: true })).toBeVisible();
   // Ordering is open in this test setup, so the account page does not show the "opens soon" notice.
-  await expect(page.getByText('Beställningar öppnar med vår första station i Lund.')).toHaveCount(0);
+  await expect(page.getByText('Beställningar öppnar med våra första stationer i Lund och Malmö.')).toHaveCount(0);
   // The session cookie is HttpOnly: page scripts cannot read it.
   expect(await page.evaluate(() => document.cookie)).not.toContain('pd_session');
 

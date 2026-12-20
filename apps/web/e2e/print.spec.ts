@@ -110,7 +110,7 @@ test.describe('order step', () => {
     await page.goto('/sv/print');
     await choosePdf(page);
     await expect(page.getByTestId('price-total')).toBeVisible();
-    await expect(page.getByText('Beställningar öppnar med vår första station.')).toBeVisible();
+    await expect(page.getByText('Beställningar öppnar med våra första stationer i Lund och Malmö.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ställ dig på väntelistan' })).toHaveAttribute('href', '/sv/waitlist');
     await expect(page.getByRole('button', { name: 'Beställ' })).toHaveCount(0);
   });
@@ -141,7 +141,7 @@ test.describe('order step', () => {
     await expect(page.getByLabel(/Skriv ut vid stationen/)).toBeDisabled();
     await expect(page.getByLabel(/Hämta i ett skåp/)).toBeDisabled();
     await expect(page.getByLabel(/^Leverans/)).toBeChecked();
-    await expect(page.getByText('Vår första station öppnar snart i Lund, så du kan inte välja någon än.')).toBeVisible();
+    await expect(page.getByText('Våra första stationer öppnar snart i Lund och Malmö, så du kan inte välja någon än.')).toBeVisible();
     await expect(page.getByText('Budföretaget tar betalt för leveransen i sin egen app.')).toBeVisible();
     await expect(page.getByTestId('price-total')).toBeVisible();
     expect(api.sent('POST /v1/orders/quote').at(-1)?.body).toMatchObject({ fulfilment: 'delivery' });

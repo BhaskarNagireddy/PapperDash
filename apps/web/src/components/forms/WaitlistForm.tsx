@@ -46,7 +46,7 @@ export function WaitlistForm({ locale, t }: { locale: Locale; t: T }) {
       <Select label={t.waitlist.interest} note={t.form.optional} name="interest" defaultValue="" options={[{ value: '', label: t.waitlist.notSaying }, { value: 'documents', label: t.waitlist.interestDocuments }, { value: 'photos', label: t.waitlist.interestPhotos }, { value: 'both', label: t.waitlist.interestBoth }]} error={error.fields.interest} />
       <Select label={t.waitlist.frequency} note={t.form.optional} name="frequency" defaultValue="" options={[{ value: '', label: t.waitlist.notSaying }, { value: 'weekly', label: t.waitlist.frequencyWeekly }, { value: 'monthly', label: t.waitlist.frequencyMonthly }, { value: 'occasionally', label: t.waitlist.frequencyOccasionally }]} error={error.fields.frequency} />
       <Select label={t.waitlist.fulfilment} note={t.form.optional} name="fulfilment" defaultValue="" options={[{ value: '', label: t.waitlist.notSaying }, { value: 'locker', label: t.waitlist.fulfilmentLocker }, { value: 'delivery', label: t.waitlist.fulfilmentDelivery }, { value: 'either', label: t.waitlist.fulfilmentEither }]} error={error.fields.fulfilment} />
-      <Field label={t.waitlist.city} note={t.form.optional} name="city" autoComplete="address-level2" maxLength={80} error={error.fields.city} />
+      <Field label={t.waitlist.city} note={t.form.optional} hint={t.waitlist.cityHint} name="city" autoComplete="address-level2" maxLength={80} error={error.fields.city} />
       <Checkbox label={t.waitlist.consent} name="consent" required error={error.fields.consent} />
       {error.form ? <Notice tone="error">{error.form}</Notice> : null}
       <div className={styles.actions}>
