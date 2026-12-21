@@ -25,16 +25,16 @@ Skriv Ut Online, BA Foto Lund, Express Photo Malmö): people search
 "framkalla bilder", "skriva ut bilder från mobilen", "fotoutskrift",
 "skriva ut dokument/PDF", plus city names. Document printing is dominated by
 online-by-post services; photo printing by kiosks/labs. PapperDash's wedge:
-both in one order, no student card, secure locker pickup, Lund/Malmö local.
+both in one order, no student card, secure locker pickup or home delivery by a delivery rider, Lund/Malmö local.
 
 Primary keywords now in titles/descriptions/keywords metadata (sv + en):
 
 - SV: skriva ut dokument Lund, utskrift Malmö, framkalla bilder Lund,
   fotoutskrift Malmö, skriva ut PDF, printa bilder från mobilen,
-  upphämtning i skåp.
+  upphämtning i skåp, hemleverans utskrift, leverans med bud.
 - EN: print documents Lund, printing Malmö, photo printing Lund,
   print photos Malmö, document printing Sweden, print PDF,
-  secure locker pickup.
+  secure locker pickup, home delivery printing, delivery rider.
 
 Implemented: keyword-rich `<title>`/description sv/en, keywords meta,
 Open Graph + Twitter cards with locale, canonical + hreflang alternates,
