@@ -109,7 +109,7 @@ test('upload a PDF: core counts its pages and the order step shows that document
   await expect(page.getByRole('main').getByRole('alert')).toHaveText('Välj sidor som finns i dokumentet, till exempel 1-3,5.');
 
   // No station is open in a fresh database, so delivery is the choice.
-  await expect(page.getByLabel(/^Leverans/)).toBeChecked();
+  await expect(page.getByLabel(/^Hemleverans med bud/)).toBeChecked();
 
   await page.getByRole('button', { name: 'Ta bort filen' }).click();
   await expect(page.getByTestId('page-count')).toHaveCount(0);
