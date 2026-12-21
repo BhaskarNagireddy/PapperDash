@@ -3,8 +3,12 @@ import type { Messages } from './en';
 /** Swedish messages. The type makes a missing or extra key a build error. */
 export const sv: Messages = {
   meta: {
-    title: 'PapperDash — skriv ut utan studentkort',
-    description: 'Ladda upp en fil, betala och hämta din utskrift vid en PapperDash-station, i ett skåp eller med bud.',
+    title: 'PapperDash — skriv ut dokument & foton i Lund och Malmö',
+    description: 'Skriv ut dokument och framkalla bilder i Lund och Malmö utan studentkort. Ladda upp, betala online, hämta i säkert skåp eller få leverans. Ställ dig på väntelistan — vi lanserar först i Lund och Malmö.',
+    keywords: 'skriva ut dokument Lund, utskrift Malmö, framkalla bilder Lund, fotoutskrift Malmö, skriva ut PDF, printa bilder från mobilen, upphämtning i skåp, PapperDash',
+    analyticsConsent: 'Vi använder Google Analytics för att förstå besök. Accepterar du?',
+    analyticsAccept: 'Acceptera',
+    analyticsDecline: 'Avböj',
   },
   site: {
     skipToContent: 'Hoppa till innehållet',

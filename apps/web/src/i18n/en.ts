@@ -1,8 +1,12 @@
 /** English messages: the source of every key. sv.ts must provide the same keys (enforced by its type). */
 export const en = {
   meta: {
-    title: 'PapperDash — print without a student card',
-    description: 'Upload a file, pay, and pick up your printout at a PapperDash station, from a locker, or by delivery.',
+    title: 'PapperDash — print documents & photos in Lund and Malmö',
+    description: 'Print documents and photo prints in Lund and Malmö without a student card. Upload, pay online, collect from a secure locker or get delivery. Join the waitlist — launching first in Lund and Malmö.',
+    keywords: 'print documents Lund, printing Malmö, photo printing Lund, print photos Malmö, document printing Sweden, print PDF, secure locker pickup, PapperDash',
+    analyticsConsent: 'We use Google Analytics to understand visits. Accept?',
+    analyticsAccept: 'Accept',
+    analyticsDecline: 'Decline',
   },
   site: {
     skipToContent: 'Skip to content',

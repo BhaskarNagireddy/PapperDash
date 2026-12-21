@@ -13,3 +13,9 @@
 .footerLink:hover{background:rgb(255 255 255/.85);transform:translateY(-1px)}
 @media(max-width:640px){.headerInner{flex-wrap:wrap;padding-block:.5rem;gap:.25rem .5rem}.nav{flex-wrap:wrap}.nav .navLink,.lang{padding:0 .55rem}}
 @media(prefers-reduced-motion:reduce){.footerLink{transition:none}.footerLink:hover{transform:none}}
+
+.consentBanner{position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:40;display:flex;flex-wrap:wrap;gap:.75rem 1rem;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-radius:20px;background:rgb(251 250 247/.96);border:1px solid rgb(20 28 36/.1);box-shadow:0 18px 50px rgb(20 28 36/.18)}
+.consentBanner p{margin:0;font-weight:600}
+.consentBanner div{display:flex;gap:.5rem}
+.consentBanner button{min-height:48px;padding:0 1.1rem;border-radius:999px;border:1px solid rgb(20 28 36/.16);background:#fff;font-weight:700;cursor:pointer}
+.consentBanner button:first-child{background:var(--color-ink);color:#fff}
