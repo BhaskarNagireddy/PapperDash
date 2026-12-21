@@ -45,7 +45,7 @@ function copy(kind: OrderEmailKind, locale: Locale, input: OrderEmailInput): Cop
       case 'out-for-delivery':
         return {
           subject: `Din beställning ${ref} är på väg`,
-          lines: [`Din beställning ${ref} har lämnat stationen och är på väg till dig.`],
+          lines: [`Din beställning ${ref} har lämnat stationen med ett bud och är på väg hem till dig.`],
           linkLabel: 'Följ din beställning',
         };
       case 'refunded':
@@ -77,7 +77,7 @@ function copy(kind: OrderEmailKind, locale: Locale, input: OrderEmailInput): Cop
     case 'out-for-delivery':
       return {
         subject: `Your order ${ref} is out for delivery`,
-        lines: [`Your order ${ref} has left the station and is on its way to you.`],
+        lines: [`Your order ${ref} has left the station with a delivery rider and is on its way to your home.`],
         linkLabel: 'Track your order',
       };
     case 'refunded':

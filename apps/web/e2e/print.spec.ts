@@ -141,9 +141,9 @@ test.describe('order step', () => {
     await choosePdf(page);
     await expect(page.getByLabel(/Skriv ut vid stationen/)).toBeDisabled();
     await expect(page.getByLabel(/Hämta i ett skåp/)).toBeDisabled();
-    await expect(page.getByLabel(/^Leverans/)).toBeChecked();
+    await expect(page.getByLabel(/^Hemleverans med bud/)).toBeChecked();
     await expect(page.getByText('Våra första stationer öppnar snart i Lund och Malmö, så du kan inte välja någon än.')).toBeVisible();
-    await expect(page.getByText('Budföretaget tar betalt för leveransen i sin egen app.')).toBeVisible();
+    await expect(page.getByText('Ett bud från vår leveranspartner kör den hem till dig; partnern tar betalt för leveransen i sin egen app.')).toBeVisible();
     await expect(page.getByTestId('price-total')).toBeVisible();
     expect(api.sent('POST /v1/orders/quote').at(-1)?.body).toMatchObject({ fulfilment: 'delivery' });
   });
