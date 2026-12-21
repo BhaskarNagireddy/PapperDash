@@ -3,14 +3,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OrdersService } from '../src/blocks/orders/index.js';
 import { StationsService } from '../src/blocks/stations/index.js';
 import { Outbox } from '../src/platform/events.js';
-import { readyDocument, signUp, startHarness, STATION, type Harness } from './harness.js';
+import { readyDocument, signUp, startHarness, STATION, testDatabase, type Harness } from './harness.js';
 
 let h: Harness;
+let database: Awaited<ReturnType<typeof testDatabase>>;
+const boot = () => startHarness({ sharedDb: database.db, config: { devPayments: true, simulatedQueue: true } });
 beforeAll(async () => {
-  h = await startHarness({ config: { devPayments: true, simulatedQueue: true } });
+  database = await testDatabase();
+  h = await boot();
+  await h.app.get(StationsService).upsert(STATION.id, { name: 'Simulator', address: 'Testgatan 1', city: 'Lund', active: true, lockers: true });
 });
 afterAll(async () => {
   await h.close();
+  await database.close();
 });
 
 async function checkout(fulfilment: 'locker' | 'walk-up' | 'delivery', stationId?: string) {
@@ -71,5 +76,21 @@ describe('simulated queue through checkout and the outbox', () => {
     await stations.upsert(id, { ...station, active: false });
     await order.pay();
     expect(await order.states()).toEqual(['AwaitingPayment', 'Paid']);
+    const orders = h.app.get(OrdersService);
+    await orders.recoverSimulations();
+    expect(await order.states()).toEqual(['AwaitingPayment', 'Paid']);
+    await stations.upsert(id, { ...station, active: true });
+    const actor = { kind: 'system', block: 'orders' } as const;
+    await orders.transition(order.id, 'Queued', actor);
+    await orders.transition(order.id, 'Printing', actor);
+
+    // Rebuild the app and event bus without replaying the payment or reseeding stations.
+    await h.close();
+    h = await boot();
+    const restarted = h.app.get(OrdersService);
+    await Promise.all([restarted.recoverSimulations(), restarted.recoverSimulations()]);
+    await h.flush();
+    await restarted.recoverSimulations();
+    expect(await order.states()).toEqual(['AwaitingPayment', 'Paid', 'Queued', 'Printing', 'Printed', 'Collected', 'Completed']);
   });
 });
