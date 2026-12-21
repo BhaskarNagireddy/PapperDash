@@ -1,6 +1,6 @@
 # PapperDash deployment map (pre-launch, ordering closed)
 
-Last verified: 21 Dec 2026.
+Last verified: 21 Dec 2026 (PR #23).
 
 ## Where things run
 
