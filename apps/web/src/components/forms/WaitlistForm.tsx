@@ -14,7 +14,7 @@ type T = Pick<Messages, 'waitlist' | 'form' | 'errors'>;
 
 export function WaitlistForm({ locale, t }: { locale: Locale; t: T }) {
   const { pending, error, setError, run } = useSubmit(t.errors);
-  const [joined, setJoined] = useState<string | null>(null);
+  const [joined, setJoined] = useState<{ email: string; emailSent: boolean } | null>(null);
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,8 +34,8 @@ export function WaitlistForm({ locale, t }: { locale: Locale; t: T }) {
         });
         return;
       }
-      await api('/waitlist', { method: 'POST', body: JSON.stringify(checked.data) });
-      setJoined(checked.data.email);
+      const res = await api<{ emailSent?: boolean }>('/waitlist', { method: 'POST', body: JSON.stringify(checked.data) });
+      setJoined({ email: checked.data.email, emailSent: res.emailSent === true });
     });
   }
 
@@ -43,7 +43,7 @@ export function WaitlistForm({ locale, t }: { locale: Locale; t: T }) {
     return (
       <Notice tone="success">
         <p className="heading">{t.waitlist.doneTitle}</p>
-        <p>{fill(t.waitlist.doneBody, { email: joined })}</p>
+        <p>{fill(joined.emailSent ? t.waitlist.doneBody : t.waitlist.doneBodyNoEmail, { email: joined.email })}</p>
       </Notice>
     );
   }

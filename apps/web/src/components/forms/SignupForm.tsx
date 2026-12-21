@@ -15,7 +15,7 @@ type T = Pick<Messages, 'signup' | 'form' | 'errors'>;
 
 export function SignupForm({ locale, t }: { locale: Locale; t: T }) {
   const { pending, error, setError, run } = useSubmit(t.errors);
-  const [registered, setRegistered] = useState<string | null>(null);
+  const [registered, setRegistered] = useState<{ email: string; emailSent: boolean } | null>(null);
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -23,8 +23,8 @@ export function SignupForm({ locale, t }: { locale: Locale; t: T }) {
     void run(async () => {
       const checked = validate(RegisterInput, { email: form.get('email'), password: form.get('password'), locale }, t.errors);
       if (!checked.ok) return setError(checked.error);
-      await api('/auth/register', { method: 'POST', body: JSON.stringify(checked.data) });
-      setRegistered(checked.data.email);
+      const res = await api<{ emailSent?: boolean }>('/auth/register', { method: 'POST', body: JSON.stringify(checked.data) });
+      setRegistered({ email: checked.data.email, emailSent: res.emailSent === true });
     });
   }
 
@@ -33,7 +33,7 @@ export function SignupForm({ locale, t }: { locale: Locale; t: T }) {
       <>
         <Notice tone="success">
           <p className="heading">{t.signup.doneTitle}</p>
-          <p>{fill(t.signup.doneBody, { email: registered })}</p>
+          <p>{fill(registered.emailSent ? t.signup.doneBody : t.signup.doneBodyNoEmail, { email: registered.email })}</p>
         </Notice>
         <div className={styles.links}>
           <Link href={`/${locale}/login`}>{t.signup.doneLogin}</Link>

@@ -79,7 +79,7 @@ test('join and leave the waitlist', async ({ page }) => {
   const address = email('eva');
   await page.goto('/sv/waitlist');
   await page.getByLabel('E-postadress').fill(address);
-  await page.getByLabel(/Mejla mig en gång/).check();
+  await page.getByLabel(/Skicka en bekräftelse/).check();
   await page.getByRole('button', { name: 'Ställ dig på väntelistan' }).click();
   await expect(page.getByRole('status')).toContainText('Du står på listan');
 

@@ -24,7 +24,7 @@ test.describe('waitlist', () => {
     await page.getByLabel('Postnummer').fill('223 50');
     await page.getByLabel(/Vad skulle du skriva ut/).selectOption('both');
     await page.getByLabel(/Stad/).fill('Lund');
-    await page.getByLabel(/Mejla mig en gång/).check();
+    await page.getByLabel(/Skicka en bekräftelse/).check();
     await page.getByRole('button', { name: 'Ställ dig på väntelistan' }).click();
     await expect(page.getByRole('status')).toContainText('Du står på listan');
     await expect(page.getByRole('status')).toContainText('eva@example.se');
