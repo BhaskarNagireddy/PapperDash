@@ -19,7 +19,7 @@ import {
   type PrintSettings,
   type Role,
 } from '@papperdash/contracts';
-import { and, asc, desc, eq, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt } from 'drizzle-orm';
 import { Clock } from '../../platform/clock.js';
 import { APP_CONFIG, type AppConfig } from '../../platform/config.js';
 import { DB, type Db } from '../../platform/database.js';
@@ -49,6 +49,7 @@ export class InvalidTransitionError extends ConflictException {
 @Injectable()
 export class OrdersService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(OrdersService.name);
+  private readonly recovery = new PeriodicJob('Simulator recovery', this.log);
   private readonly expiryJob = new PeriodicJob('Draft expiry', this.log);
 
   constructor(
@@ -65,26 +66,15 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (this.config.simulatedQueue && this.config.devPayments) {
+      if (this.config.outboxPollMs > 0) {
+        this.recovery.start(15000, () => this.leases.runExclusive('simulator-recovery', 15000, () => this.recoverSimulations()));
+      }
       this.bus.subscribe<OrderStateChanged>(
         'orders.OrderStateChanged',
         'orders.simulated-queue',
         async ({ payload }) => {
           if (payload.to !== 'Paid') return;
-          await routePaidOrder(
-            () => this.find(payload.orderId),
-            (id, method) => this.stations.problemFor(id, method),
-            async (order) => {
-              try {
-                let current = order;
-                for (const step of simulatedStationPlan(current.fulfilment as FulfilmentMethod, simulatedLocker(current.id))) {
-                  const view = await this.apply(current, step.to, { kind: 'system', block: 'orders' }, step.reason);
-                  current = (await this.find(view.id))!;
-                }
-              } catch (error) {
-                if (!(error instanceof ConflictException) || (await this.find(order.id))?.state === 'Paid') throw error;
-              }
-            },
-          );
+          await this.resumeSimulation(payload.orderId);
         },
         { transactional: false },
       );
@@ -93,8 +83,58 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     this.expiryJob.start(this.config.expirySweepMs, () => this.leases.runExclusive('draft-expiry', this.config.expirySweepMs, () => this.expireDrafts()));
   }
 
-  onModuleDestroy() {
-    return this.expiryJob.stop();
+  async onModuleDestroy() {
+    await Promise.all([this.recovery.stop(), this.expiryJob.stop()]);
+  }
+
+  // A payment event can already be acknowledged when an offline station reopens.
+  // Page past unavailable stations and leave Ready lockers awaiting collection.
+  async recoverSimulations(): Promise<void> {
+    if (!this.config.simulatedQueue || !this.config.devPayments) return;
+    let cursor = '';
+    for (;;) {
+      const rows = await this.db.select({ id: orders.id }).from(orders)
+        .where(and(gt(orders.id, cursor), inArray(orders.state, ['Paid', 'Queued', 'Printing', 'Printed', 'Collected', 'ReadyForCourier', 'OutForDelivery', 'Delivered'])))
+        .orderBy(asc(orders.id)).limit(100);
+      for (const row of rows) {
+        cursor = row.id;
+        await this.resumeSimulation(row.id);
+      }
+      if (rows.length < 100) return;
+    }
+  }
+
+  private async resumeSimulation(id: string): Promise<void> {
+    const row = await this.find(id);
+    if (!row) return;
+    if (row.state === 'Paid') {
+      return routePaidOrder(
+        async () => row,
+        (station, method) => this.stations.problemFor(station, method),
+        (order) => this.runSimulation(order),
+      );
+    }
+    await this.runSimulation(row);
+  }
+
+  private async runSimulation(initial: OrderRow): Promise<void> {
+    const method = initial.fulfilment as FulfilmentMethod;
+    const plan = simulatedStationPlan(method, simulatedLocker(initial.id));
+    const index = initial.state === 'Paid' ? -1 : plan.findIndex((step) => step.to === initial.state);
+    if (index < 0 && initial.state !== 'Paid') return;
+    let current = initial;
+    for (const step of plan.slice(index + 1)) {
+      if (method !== 'delivery' && (!current.stationId || await this.stations.problemFor(current.stationId, method))) return;
+      try {
+        await this.apply(current, step.to, { kind: 'system', block: 'orders' }, step.reason);
+      } catch (error) {
+        if (error instanceof ConflictException && (await this.find(initial.id))?.version !== current.version) return;
+        throw error;
+      }
+      const next = await this.find(initial.id);
+      if (!next || next.state !== step.to || next.version !== current.version + 1) return;
+      current = next;
+    }
   }
 
   async create(user: CurrentUser, input: CreateOrderInput): Promise<OrderView> {
