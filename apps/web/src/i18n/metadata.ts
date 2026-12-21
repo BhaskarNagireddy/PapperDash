@@ -11,8 +11,11 @@ export async function pageMetadata(path: string, title: (t: Messages) => string,
   const [locale, t] = await Promise.all([currentLocale(), getMessages()]);
   return {
     title: `${title(t)} — PapperDash`,
+    description: t.meta.description,
+    keywords: t.meta.keywords.split(', '),
     alternates: { canonical: `/${locale}/${path}`, languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}/${path}`])) },
-    openGraph: { title: `${title(t)} — PapperDash`, url: `/${locale}/${path}`, siteName: 'PapperDash', type: 'website' },
+    openGraph: { title: `${title(t)} — PapperDash`, description: t.meta.description, url: `/${locale}/${path}`, siteName: 'PapperDash', locale: locale === 'sv' ? 'sv_SE' : 'en_GB', type: 'website' },
+    twitter: { card: 'summary', title: `${title(t)} — PapperDash`, description: t.meta.description },
     ...(index ? {} : { robots: { index: false, follow: false } }),
   };
 }

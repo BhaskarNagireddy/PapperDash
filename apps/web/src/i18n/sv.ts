@@ -3,8 +3,12 @@ import type { Messages } from './en';
 /** Swedish messages. The type makes a missing or extra key a build error. */
 export const sv: Messages = {
   meta: {
-    title: 'PapperDash — skriv ut utan studentkort',
-    description: 'Ladda upp en fil, betala och hämta din utskrift vid en PapperDash-station, i ett skåp eller med bud.',
+    title: 'PapperDash — skriv ut dokument & foton i Lund och Malmö',
+    description: 'Skriv ut dokument och framkalla bilder i Lund och Malmö utan studentkort. Ladda upp, betala online, hämta i säkert skåp eller få leverans. Ställ dig på väntelistan — vi lanserar först i Lund och Malmö.',
+    keywords: 'skriva ut dokument Lund, utskrift Malmö, framkalla bilder Lund, fotoutskrift Malmö, skriva ut PDF, printa bilder från mobilen, upphämtning i skåp, PapperDash',
+    analyticsConsent: 'Vi använder Google Analytics för att förstå besök. Accepterar du?',
+    analyticsAccept: 'Acceptera',
+    analyticsDecline: 'Avböj',
   },
   site: {
     skipToContent: 'Hoppa till innehållet',
@@ -104,10 +108,11 @@ export const sv: Messages = {
     intro: 'Vi lanserar först i Lund och Malmö. Lämna din e-postadress och berätta vad du skulle skriva ut — dina svar hjälper oss att välja stationsplatser och utvärdera efterfrågan.',
     postcode: 'Postnummer',
     postcodeHint: 'Hjälper oss att välja var stationerna ska stå.',
-    consent: 'Mejla mig en gång när PapperDash öppnar. Jag kan ta bort mig när som helst.',
+    consent: 'Skicka en bekräftelse och mejla mig en gång när PapperDash öppnar. Jag kan ta bort mig när som helst.',
     submit: 'Ställ dig på väntelistan',
     doneTitle: 'Du står på listan',
     doneBody: 'Vi har skickat en bekräftelse till {email}. Där finns en länk för att ta bort dig.',
+    doneBodyNoEmail: 'Din plats är sparad för {email}. Vi mejlar dig en gång när PapperDash öppnar i Lund och Malmö.',
     surveyIntro: 'Hjälp oss att utvärdera efterfrågan (valfritt). Svar räknas bara i anonymiserade totaler — säljs eller delas aldrig.',
     notSaying: 'Vill inte säga',
     interest: 'Vad skulle du skriva ut?',
@@ -124,7 +129,7 @@ export const sv: Messages = {
     fulfilmentEither: 'Båda fungerar',
     city: 'Stad',
     cityHint: 'Vi lanserar först i Lund och Malmö — ange din stad så att efterfrågan på andra orter också syns.',
-    privacy: 'Vi sparar din e-postadress, ditt språk, postnummer och eventuella enkätsvar. E-post används bara för öppningsmeddelandet; enkätsvar utvärderas bara som anonymiserade totaler för att planera stationer. Ta bort dig när som helst så raderas allt.',
+    privacy: 'Vi sparar din e-postadress, ditt språk, postnummer och eventuella enkätsvar. E-post används bara för en bekräftelse och öppningsmeddelandet; enkätsvar utvärderas bara som anonymiserade totaler för att planera stationer. Ta bort dig när som helst så raderas allt.',
     signupHint: 'Vill du ladda upp filer redan nu?',
     signupLink: 'Skapa ett konto',
   },
@@ -145,6 +150,7 @@ export const sv: Messages = {
     login: 'Logga in',
     doneTitle: 'Titta i din inkorg',
     doneBody: 'Vi har skickat en länk till {email}. Öppna den för att bekräfta din e-postadress. Länken gäller i 24 timmar.',
+    doneBodyNoEmail: 'Ditt konto är skapat för {email}. Du kan logga in nu; beställningar öppnar med våra första stationer i Lund och Malmö.',
     doneLogin: 'Logga in',
   },
   login: {

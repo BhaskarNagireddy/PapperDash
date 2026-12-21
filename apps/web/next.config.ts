@@ -11,17 +11,18 @@ const coreUrl = (process.env.CORE_URL ?? 'http://localhost:4000').replace(/\/$/,
  * to core's /v1/documents/dev-upload on our own origin.
  */
 const uploadOrigin = process.env.UPLOAD_ORIGIN;
+const gaEnabled = Boolean(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID);
 if (uploadOrigin && !/^https:\/\/[a-z0-9.-]+$/.test(uploadOrigin)) throw new Error('UPLOAD_ORIGIN must be an https origin with no path');
 
 // Static pages cannot carry a per-request nonce, so scripts allow 'unsafe-inline' (the documented setting for
 // statically rendered Next.js pages). Everything else is locked to our own origin; Stripe is added with checkout.
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}${gaEnabled ? ' https://www.googletagmanager.com' : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
+  `img-src 'self' blob: data:${gaEnabled ? ' https://www.google-analytics.com' : ''}`,
   "font-src 'self'",
-  `connect-src 'self'${uploadOrigin ? ` ${uploadOrigin}` : ''}`,
+  `connect-src 'self'${uploadOrigin ? ` ${uploadOrigin}` : ''}${gaEnabled ? ' https://www.google-analytics.com https://region1.google-analytics.com' : ''}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
