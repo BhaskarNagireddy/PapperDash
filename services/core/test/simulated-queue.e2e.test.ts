@@ -18,8 +18,8 @@ afterAll(async () => {
   await database.close();
 });
 
-async function checkout(fulfilment: 'locker' | 'walk-up' | 'delivery', stationId?: string) {
-  const { token } = await signUp(h, `queue-${fulfilment}@example.se`);
+async function checkout(fulfilment: 'locker' | 'walk-up' | 'delivery', stationId?: string, tag = '') {
+  const { token } = await signUp(h, `queue-${fulfilment}${tag}@example.se`);
   const documentId = await readyDocument(h, token, 3);
   const auth = `Bearer ${token}`;
   const order = await h.http().post('/v1/orders').set('Authorization', auth).send({ documentId, settings: { copies: 1 }, fulfilment, ...(stationId ? { stationId } : {}) }).expect(201);
@@ -56,6 +56,29 @@ describe('simulated queue through checkout and the outbox', () => {
     await h.flush();
     expect(await order.states()).toEqual(expected);
     expect((await order.history()).at(-1)?.reason).toMatch(/Packed in locker L-\d+; QR papperdash:\/\/collect\//);
+  });
+
+  it('assigns distinct lockers under competing recovery and reuses a collected slot', async () => {
+    const stations = h.app.get(StationsService);
+    const orders = h.app.get(OrdersService);
+    const id = 'capacity-test';
+    const station = { name: 'Simulator', address: 'Testgatan 3', city: 'Lund', lockers: true };
+    await stations.upsert(id, { ...station, active: true });
+    const first = await checkout('locker', id, '-a');
+    const second = await checkout('locker', id, '-b');
+    await stations.upsert(id, { ...station, active: false });
+    await first.pay();
+    await second.pay();
+    await stations.upsert(id, { ...station, active: true });
+    await Promise.all([orders.recoverSimulations(), orders.recoverSimulations()]);
+    const slot = async (order: typeof first) => (await order.history()).at(-1)?.reason?.split(';')[0];
+    const slots = [await slot(first), await slot(second)];
+    expect([...slots].sort()).toEqual(['Packed in locker L-01', 'Packed in locker L-02']);
+    await orders.transition(first.id, 'Collected', { kind: 'system', block: 'orders' });
+    const third = await checkout('locker', id, '-c');
+    await third.pay();
+    expect(await slot(third)).toBe(slots[0]);
+    expect(await slot(second)).toBe(slots[1]);
   });
 
   it('simulates print, pack and courier delivery to completion', async () => {
