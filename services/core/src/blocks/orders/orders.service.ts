@@ -19,7 +19,7 @@ import {
   type PrintSettings,
   type Role,
 } from '@papperdash/contracts';
-import { and, asc, desc, eq, gt, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { Clock } from '../../platform/clock.js';
 import { APP_CONFIG, type AppConfig } from '../../platform/config.js';
 import { DB, type Db } from '../../platform/database.js';
@@ -32,13 +32,15 @@ import { PricingService } from '../pricing/index.js';
 import { StationsService } from '../stations/index.js';
 import { orderStateHistory, orders } from './orders.schema.js';
 import { routePaidOrder } from './simulated-queue.js';
-import { simulatedLocker, simulatedStationPlan } from './simulated-station.js';
+import { availableLocker, simulatedLocker, simulatedStationPlan } from './simulated-station.js';
 
 type OrderRow = typeof orders.$inferSelect;
 
 const STAFF_ROLES: Role[] = ['support', 'admin'];
 /** A draft nobody has paid for in a day is abandoned. Cancelling it lets its file be deleted on schedule. */
 export const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+
+class NoSimulatedLocker extends Error {}
 
 export class InvalidTransitionError extends ConflictException {
   constructor(from: OrderState, to: OrderState) {
@@ -128,6 +130,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       try {
         await this.apply(current, step.to, { kind: 'system', block: 'orders' }, step.reason);
       } catch (error) {
+        if (error instanceof NoSimulatedLocker) return;
         if (error instanceof ConflictException && (await this.find(initial.id))?.version !== current.version) return;
         throw error;
       }
@@ -422,6 +425,18 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 
     const now = this.clock.now();
     return this.db.transaction(async (tx) => {
+      if (to === 'Ready' && current.fulfilment === 'locker' && actor.kind === 'system' && actor.block === 'orders' && this.config.simulatedQueue && this.config.devPayments) {
+        if (!current.stationId) throw new NoSimulatedLocker();
+        // Keep the reservation, Ready transition and outbox write in one transaction.
+        await tx.execute(sql`select pg_advisory_xact_lock(17113, hashtext(${current.stationId}))`);
+        const held = await tx.select({ reason: orderStateHistory.reason }).from(orders)
+          .innerJoin(orderStateHistory, eq(orders.id, orderStateHistory.orderId))
+          .where(and(eq(orders.stationId, current.stationId), eq(orders.fulfilment, 'locker'),
+            inArray(orders.state, ['Ready', 'SupportRequired']), eq(orderStateHistory.toState, 'Ready')));
+        const locker = availableLocker(orderId, held.map((item) => item.reason));
+        if (!locker) throw new NoSimulatedLocker();
+        reason = `Packed in locker ${locker.lockerId}; QR ${locker.qrPayload}`;
+      }
       const [updated] = await tx
         .update(orders)
         .set({ state: to, version: current.version + 1, updatedAt: now, ...extra })

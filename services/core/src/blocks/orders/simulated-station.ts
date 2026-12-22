@@ -47,3 +47,19 @@ export function simulatedLocker(orderId: string): { lockerId: string; qrPayload:
   const lockerId = `L-${String((hash % 24) + 1).padStart(2, '0')}`;
   return { lockerId, qrPayload: `papperdash://collect/${orderId}/${lockerId}` };
 }
+
+// Read existing simulator reservations, including those created before capacity checks.
+// Unknown occupancy must stop assignment until the test station is reconciled.
+export function availableLocker(orderId: string, reasons: (string | null)[]) {
+  const occupied = new Set<string>();
+  for (const reason of reasons) {
+    const id = /^Packed in locker (L-(?:0[1-9]|1[0-9]|2[0-4])); QR /.exec(reason ?? '')?.[1];
+    if (!id || occupied.has(id)) return null;
+    occupied.add(id);
+  }
+  for (let slot = 1; slot <= 24; slot++) {
+    const lockerId = `L-${String(slot).padStart(2, '0')}`;
+    if (!occupied.has(lockerId)) return { lockerId, qrPayload: `papperdash://collect/${orderId}/${lockerId}` };
+  }
+  return null;
+}
