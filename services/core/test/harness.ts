@@ -75,7 +75,7 @@ const MIGRATIONS = fileURLToPath(new URL('../drizzle', import.meta.url));
  * - With TEST_DATABASE_URL (CI): a fresh database on a real PostgreSQL 16 server, dropped afterwards,
  *   so the same tests also prove the migrations and locking on the production engine.
  */
-async function testDatabase(): Promise<{ db: Db; close: () => Promise<void> }> {
+export async function testDatabase(): Promise<{ db: Db; close: () => Promise<void> }> {
   const serverUrl = process.env.TEST_DATABASE_URL;
   if (!serverUrl) {
     const pglite = new PGlite();
@@ -121,10 +121,10 @@ const TEST_RATE_LIMITS: AppConfig['rateLimits'] = {
 
 /** A full core app on a freshly migrated database. Pass `oauth` to replace the Google/Apple verifier. */
 export async function startHarness(
-  opts: { oauth?: OAuthVerifier; overrides?: Array<[unknown, unknown]>; logger?: LoggerService; config?: Partial<AppConfig> } = {},
+  opts: { sharedDb?: Db; oauth?: OAuthVerifier; overrides?: Array<[unknown, unknown]>; logger?: LoggerService; config?: Partial<AppConfig> } = {},
 ): Promise<Harness> {
-  const database = await testDatabase();
-  const db = database.db;
+  const database = opts.sharedDb ? undefined : await testDatabase();
+  const db = opts.sharedDb ?? database!.db;
   const clock = new FakeClock();
   const email = new RecordingEmailProvider();
   let builder = Test.createTestingModule({
@@ -165,7 +165,7 @@ export async function startHarness(
   const url = (await app.getUrl()).replace('[::1]', '127.0.0.1');
   const bus = app.get(EventBus);
   // The test station is in the directory, open, with lockers, like the pilot station will be.
-  await app.get(StationsService).upsert(STATION.id, { name: 'Lund simulator', address: 'Testgatan 1', city: 'Lund', lockers: true, active: true });
+  if (!opts.sharedDb) await app.get(StationsService).upsert(STATION.id, { name: 'Lund simulator', address: 'Testgatan 1', city: 'Lund', lockers: true, active: true });
   return {
     app,
     db,
@@ -178,7 +178,7 @@ export async function startHarness(
     },
     close: async () => {
       await app.close();
-      await database.close();
+      await database?.close();
     },
   };
 }
