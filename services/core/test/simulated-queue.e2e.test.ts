@@ -110,6 +110,9 @@ describe('simulated queue through checkout and the outbox', () => {
     // Rebuild the app and event bus without replaying the payment or reseeding stations.
     await h.close();
     h = await boot();
+    // With polling disabled the previous test relay leaves its 60-second lease behind.
+    // Let the new instance acquire it before flushing persisted events.
+    h.clock.advance(60_001);
     const restarted = h.app.get(OrdersService);
     await Promise.all([restarted.recoverSimulations(), restarted.recoverSimulations()]);
     await h.flush();
