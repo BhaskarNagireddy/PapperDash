@@ -19,7 +19,7 @@ import {
   type PrintSettings,
   type Role,
 } from '@papperdash/contracts';
-import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt, lte, or, sql } from 'drizzle-orm';
 import { Clock } from '../../platform/clock.js';
 import { APP_CONFIG, type AppConfig } from '../../platform/config.js';
 import { DB, type Db } from '../../platform/database.js';
@@ -90,13 +90,21 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   // A payment event can already be acknowledged when an offline station reopens.
-  // Page past unavailable stations and leave Ready lockers awaiting collection.
+  // ADR 0010 starts the pickup window at Ready, even if the station later goes offline.
+  private lockerCutoff(): Date {
+    return new Date(this.clock.now().getTime() - 48 * 60 * 60 * 1000);
+  }
+
   async recoverSimulations(): Promise<void> {
     if (!this.config.simulatedQueue || !this.config.devPayments) return;
+    const cutoff = this.lockerCutoff();
     let cursor = '';
     for (;;) {
       const rows = await this.db.select({ id: orders.id }).from(orders)
-        .where(and(gt(orders.id, cursor), inArray(orders.state, ['Paid', 'Queued', 'Printing', 'Printed', 'Collected', 'ReadyForCourier', 'OutForDelivery', 'Delivered'])))
+        .where(and(gt(orders.id, cursor), or(
+          inArray(orders.state, ['Paid', 'Queued', 'Printing', 'Printed', 'Collected', 'ReadyForCourier', 'OutForDelivery', 'Delivered']),
+          and(eq(orders.state, 'Ready'), eq(orders.fulfilment, 'locker'), lte(orders.updatedAt, cutoff)),
+        )))
         .orderBy(asc(orders.id)).limit(100);
       for (const row of rows) {
         cursor = row.id;
@@ -109,6 +117,16 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   private async resumeSimulation(id: string): Promise<void> {
     const row = await this.find(id);
     if (!row) return;
+    if (row.state === 'Ready') {
+      if (row.fulfilment !== 'locker' || row.updatedAt > this.lockerCutoff()) return;
+      try {
+        await this.apply(row, 'SupportRequired', { kind: 'system', block: 'orders' }, '48-hour pickup window ended. Staff must empty the locker.');
+      } catch (error) {
+        // Collection or another worker may have committed against the same version.
+        if (!(error instanceof ConflictException) || (await this.find(id))?.version === row.version) throw error;
+      }
+      return;
+    }
     if (row.state === 'Paid') {
       return routePaidOrder(
         async () => row,
