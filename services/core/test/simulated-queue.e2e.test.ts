@@ -110,10 +110,38 @@ describe('simulated queue through checkout and the outbox', () => {
     // Rebuild the app and event bus without replaying the payment or reseeding stations.
     await h.close();
     h = await boot();
+    // With polling disabled the previous test relay leaves its 60-second lease behind.
+    // Let the new instance acquire it before flushing persisted events.
+    h.clock.advance(60_001);
     const restarted = h.app.get(OrdersService);
     await Promise.all([restarted.recoverSimulations(), restarted.recoverSimulations()]);
     await h.flush();
     await restarted.recoverSimulations();
     expect(await order.states()).toEqual(['AwaitingPayment', 'Paid', 'Queued', 'Printing', 'Printed', 'Collected', 'Completed']);
+  });
+
+  it('escalates once at 48 hours and keeps the unclaimed locker reserved', async () => {
+    const id = 'hold-test';
+    const stations = h.app.get(StationsService);
+    const orders = h.app.get(OrdersService);
+    const station = { name: 'Simulator', address: 'Testgatan 4', city: 'Lund', lockers: true };
+    await stations.upsert(id, { ...station, active: true });
+    const waiting = await checkout('locker', id, '-hold');
+    await waiting.pay();
+    expect((await waiting.history()).at(-1)?.reason).toContain('Packed in locker L-01');
+    await stations.upsert(id, { ...station, active: false });
+    h.clock.advance(48 * 60 * 60 * 1000 - 1);
+    await orders.recoverSimulations();
+    expect((await waiting.states()).at(-1)).toBe('Ready');
+    h.clock.advance(1);
+    await Promise.all([orders.recoverSimulations(), orders.recoverSimulations()]);
+    await h.flush();
+    await orders.recoverSimulations();
+    expect(await waiting.states()).toEqual(['AwaitingPayment', 'Paid', 'Queued', 'Printing', 'Printed', 'Ready', 'SupportRequired']);
+
+    await stations.upsert(id, { ...station, active: true });
+    const next = await checkout('locker', id, '-after-hold');
+    await next.pay();
+    expect((await next.history()).at(-1)?.reason).toContain('Packed in locker L-02');
   });
 });
