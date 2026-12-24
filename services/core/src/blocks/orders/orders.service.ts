@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import {
   canTransition,
@@ -114,6 +115,35 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // Sandbox only. A restart loses the short-lived door cycle, never the reservation.
+  private readonly cycles = new Map<string, { nonce: string; version: number; until: number }>();
+
+  async simulateDoor(user: CurrentUser, station: string, id: string, close?: string) {
+    if (!this.config.simulatedQueue || !this.config.devPayments) throw new NotFoundException();
+    if (user.stationId !== station) throw new ForbiddenException();
+    const row = await this.find(id);
+    if (!row || row.customerId !== user.id || row.stationId !== station || row.fulfilment !== 'locker') throw new NotFoundException();
+    if (row.state !== 'Ready' || row.updatedAt <= this.lockerCutoff()) throw new ConflictException();
+    if (await this.stations.problemFor(station, 'locker')) throw new ConflictException();
+    const ready = (await this.history(id)).filter((entry) => entry.toState === 'Ready');
+    const lockerId = ready.length === 1 && /^Packed in locker (L-\d{2}); QR /.exec(ready[0]?.reason ?? '')?.[1];
+    if (!lockerId || row.updatedAt <= this.lockerCutoff()) throw new ConflictException();
+    const now = this.clock.now().getTime();
+    for (const [key, cycle] of this.cycles) if (cycle.until <= now) this.cycles.delete(key);
+    const cycle = this.cycles.get(id);
+    if (close === undefined) {
+      if (cycle) throw new ConflictException();
+      const nonce = randomUUID();
+      this.cycles.set(id, { nonce, version: row.version, until: now + 60_000 });
+      return { lockerId, nonce };
+    }
+    if (!cycle || cycle.version !== row.version || cycle.nonce !== close) throw new ConflictException();
+    this.cycles.delete(id);
+    await this.apply(row, 'Collected', { kind: 'customer', userId: user.id }, 'Simulated locker door closed');
+    await this.resumeSimulation(id);
+    return { lockerId };
+  }
+
   private async resumeSimulation(id: string): Promise<void> {
     const row = await this.find(id);
     if (!row) return;
@@ -124,6 +154,14 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       } catch (error) {
         // Collection or another worker may have committed against the same version.
         if (!(error instanceof ConflictException) || (await this.find(id))?.version === row.version) throw error;
+      }
+      return;
+    }
+    if (row.state === 'Collected' && row.fulfilment === 'locker') {
+      try {
+        await this.apply(row, 'Completed', { kind: 'system', block: 'orders' }, 'Simulated locker collection complete');
+      } catch (error) {
+        if (!(error instanceof ConflictException) || (await this.find(id))?.state !== 'Completed') throw error;
       }
       return;
     }
