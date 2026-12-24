@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { AdminOrderTransitionInput, CreateOrderInput, CreatePhotoOrderInput, ORDER_STATES, type CurrentUser as CurrentUserT, type OrderState } from '@papperdash/contracts';
 import { ZodPipe } from '../../platform/validation.js';
-import { CurrentUser, Roles, RolesGuard, SessionGuard } from '../identity/index.js';
+import { CurrentStation, StationGuard, CurrentUser, Roles, RolesGuard, SessionGuard } from '../identity/index.js';
 import { OrdersService } from './orders.service.js';
 
 @Controller('orders')
@@ -12,6 +12,20 @@ export class OrdersController {
   @Post()
   create(@CurrentUser() user: CurrentUserT, @Body(new ZodPipe(CreateOrderInput)) body: CreateOrderInput) {
     return this.orders.create(user, body);
+  }
+
+  @Post(':id/simulator/open')
+  @UseGuards(StationGuard)
+  @HttpCode(200)
+  openDoor(@CurrentUser() user: CurrentUserT, @CurrentStation() station: string, @Param('id') id: string) {
+    return this.orders.simulateDoor(user, station, id);
+  }
+
+  @Post(':id/simulator/close')
+  @UseGuards(StationGuard)
+  @HttpCode(200)
+  closeDoor(@CurrentUser() user: CurrentUserT, @CurrentStation() station: string, @Param('id') id: string, @Body('nonce') nonce: unknown) {
+    return this.orders.simulateDoor(user, station, id, typeof nonce === 'string' ? nonce : '');
   }
 
   @Post('photo')
