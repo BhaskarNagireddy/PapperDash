@@ -28,6 +28,7 @@ async function checkout(fulfilment: 'locker' | 'walk-up' | 'delivery', stationId
   expect(payment.body.provider).toBe('dev');
   return {
     id,
+    token,
     pay: async () => {
       await h.http().post(`${payment.body.checkoutUrl}/pay`).expect(303);
       await h.flush();
@@ -56,6 +57,33 @@ describe('simulated queue through checkout and the outbox', () => {
     await h.flush();
     expect(await order.states()).toEqual(expected);
     expect((await order.history()).at(-1)?.reason).toMatch(/Packed in locker L-\d+; QR papperdash:\/\/collect\//);
+  });
+
+  it('requires QR station sign-in and a matching single-use door closure', async () => {
+    const order = await checkout('locker', STATION.id, '-qr');
+    await order.pay();
+    const st = (r: ReturnType<ReturnType<Harness['http']>['get']>) => r.set('x-station-id', STATION.id).set('x-station-key', STATION.key);
+    const session = async (phone: string) => {
+      const qr = await st(h.http().post('/v1/auth/qr/challenges')).expect(201);
+      await h.http().post('/v1/auth/qr/approve').set('Authorization', `Bearer ${phone}`).send({ token: qr.body.qrUrl.split('/').pop() }).expect(200);
+      const claim = await st(h.http().get(`/v1/auth/qr/challenges/${qr.body.id}`)).expect(200);
+      return claim.body.token as string;
+    };
+    const door = (token: string, action: string) => st(h.http().post(`/v1/orders/${order.id}/simulator/${action}`)).set('Authorization', `Bearer ${token}`);
+    await door(order.token, 'open').expect(403);
+    const other = await signUp(h, 'other-qr@example.se');
+    await door(await session(other.token), 'open').expect(404);
+    const token = await session(order.token);
+    const opened = await door(token, 'open').expect(200);
+    expect(opened.body.lockerId).toMatch(/^L-\d{2}$/);
+    await door(token, 'open').expect(409);
+    await door(token, 'close').send({ nonce: 'wrong' }).expect(409);
+    expect((await order.states()).at(-1)).toBe('Ready');
+    const close = () => door(token, 'close').send({ nonce: opened.body.nonce });
+    await close().expect(200);
+    await close().expect(409);
+    expect((await order.states()).slice(-2)).toEqual(['Collected', 'Completed']);
+    expect(JSON.stringify(await order.history())).not.toContain(opened.body.nonce);
   });
 
   it('assigns distinct lockers under competing recovery and reuses a collected slot', async () => {
