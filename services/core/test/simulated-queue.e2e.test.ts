@@ -69,21 +69,32 @@ describe('simulated queue through checkout and the outbox', () => {
       const claim = await st(h.http().get(`/v1/auth/qr/challenges/${qr.body.id}`)).expect(200);
       return claim.body.token as string;
     };
-    const door = (token: string, action: string) => st(h.http().post(`/v1/orders/${order.id}/simulator/${action}`)).set('Authorization', `Bearer ${token}`);
+    const door = (token: string, action: string, app = h) => st(app.http().post(`/v1/orders/${order.id}/simulator/${action}`)).set('Authorization', `Bearer ${token}`);
     await door(order.token, 'open').expect(403);
     const other = await signUp(h, 'other-qr@example.se');
     await door(await session(other.token), 'open').expect(404);
     const token = await session(order.token);
-    const opened = await door(token, 'open').expect(200);
-    expect(opened.body.lockerId).toMatch(/^L-\d{2}$/);
-    await door(token, 'open').expect(409);
-    await door(token, 'close').send({ nonce: 'wrong' }).expect(409);
-    expect((await order.states()).at(-1)).toBe('Ready');
-    const close = () => door(token, 'close').send({ nonce: opened.body.nonce });
-    await close().expect(200);
-    await close().expect(409);
-    expect((await order.states()).slice(-2)).toEqual(['Collected', 'Completed']);
-    expect(JSON.stringify(await order.history())).not.toContain(opened.body.nonce);
+    const peer = await boot();
+    try {
+      const opened = await door(token, 'open').expect(200);
+      expect(opened.body.lockerId).toMatch(/^L-\d{2}$/);
+      await door(token, 'open', peer).expect(409);
+      await door(token, 'close', peer).send({ nonce: 'wrong' }).expect(409);
+      expect((await order.states()).at(-1)).toBe('Ready');
+
+      h.clock.advance(60_000);
+      peer.clock.advance(60_000);
+      await door(token, 'close', peer).send({ nonce: opened.body.nonce }).expect(409);
+      const renewed = await door(token, 'open', peer).expect(200);
+      expect(renewed.body.nonce).not.toBe(opened.body.nonce);
+      await door(token, 'close').send({ nonce: opened.body.nonce }).expect(409);
+      await door(token, 'close').send({ nonce: renewed.body.nonce }).expect(200);
+      await door(token, 'close', peer).send({ nonce: renewed.body.nonce }).expect(409);
+      expect((await order.states()).slice(-2)).toEqual(['Collected', 'Completed']);
+      expect(JSON.stringify(await order.history())).not.toContain(renewed.body.nonce);
+    } finally {
+      await peer.close();
+    }
   });
 
   it('assigns distinct lockers under competing recovery and reuses a collected slot', async () => {
