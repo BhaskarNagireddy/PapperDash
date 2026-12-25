@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import {
   canTransition,
@@ -115,9 +115,6 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // Sandbox only. A restart loses the short-lived door cycle, never the reservation.
-  private readonly cycles = new Map<string, { nonce: string; version: number; until: number }>();
-
   async simulateDoor(user: CurrentUser, station: string, id: string, close?: string) {
     if (!this.config.simulatedQueue || !this.config.devPayments) throw new NotFoundException();
     if (user.stationId !== station) throw new ForbiddenException();
@@ -128,18 +125,18 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     const ready = (await this.history(id)).filter((entry) => entry.toState === 'Ready');
     const lockerId = ready.length === 1 && /^Packed in locker (L-\d{2}); QR /.exec(ready[0]?.reason ?? '')?.[1];
     if (!lockerId || row.updatedAt <= this.lockerCutoff()) throw new ConflictException();
-    const now = this.clock.now().getTime();
-    for (const [key, cycle] of this.cycles) if (cycle.until <= now) this.cycles.delete(key);
-    const cycle = this.cycles.get(id);
+    const name = `sim-door:${id}:${row.version}`;
+    const digest = (value: string) => createHash('sha256').update(value).digest('hex');
     if (close === undefined) {
-      if (cycle) throw new ConflictException();
       const nonce = randomUUID();
-      this.cycles.set(id, { nonce, version: row.version, until: now + 60_000 });
+      await this.db.transaction(async (tx) => {
+        const [locked] = await tx.select({ version: orders.version }).from(orders).where(eq(orders.id, id)).for('update');
+        if (locked?.version !== row.version || row.updatedAt <= this.lockerCutoff()) throw new ConflictException();
+        if (!(await this.leases.claimOnce(tx, name, digest(nonce), 60_000))) throw new ConflictException();
+      });
       return { lockerId, nonce };
     }
-    if (!cycle || cycle.version !== row.version || cycle.nonce !== close) throw new ConflictException();
-    this.cycles.delete(id);
-    await this.apply(row, 'Collected', { kind: 'customer', userId: user.id }, 'Simulated locker door closed');
+    await this.apply(row, 'Collected', { kind: 'customer', userId: user.id }, 'Simulated locker door closed', {}, { name, holder: digest(close) });
     await this.resumeSimulation(id);
     return { lockerId };
   }
@@ -474,6 +471,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     actor: OrderActor,
     reason?: string,
     extra: Partial<Pick<OrderRow, 'totalMinor' | 'currency'>> = {},
+    door?: { name: string; holder: string },
   ): Promise<OrderView> {
     const orderId = current.id;
     const from = current.state as OrderState;
@@ -499,6 +497,8 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
         .where(and(eq(orders.id, orderId), eq(orders.state, from), eq(orders.version, current.version)))
         .returning();
       if (!updated) throw new ConflictException({ error: 'concurrent_update', message: 'The order changed while this was being processed. Reload and try again.' });
+      // Consume in the state transaction so a bad or expired nonce rolls back collection.
+      if (door && (current.updatedAt <= this.lockerCutoff() || !(await this.leases.consumeOnce(tx, door.name, door.holder)))) throw new ConflictException();
       await tx.insert(orderStateHistory).values({ id: newId('osh'), orderId, fromState: from, toState: to, actor, reason: reason ?? null, at: now });
       await this.outbox.append<OrderEvent>(tx, {
         type: 'orders.OrderStateChanged',
