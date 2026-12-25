@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, lt, or } from 'drizzle-orm';
+import { and, eq, gt, lt, lte, or } from 'drizzle-orm';
 import { Clock } from './clock.js';
-import { DB, type Db } from './database.js';
+import { DB, type Db, type DbOrTx } from './database.js';
 import { newId } from './ids.js';
 import { leases } from './platform.schema.js';
 
@@ -19,6 +19,23 @@ export class Leases {
     @Inject(DB) private readonly db: Db,
     private readonly clock: Clock,
   ) {}
+
+  /** A one-use lease cannot be renewed, even by the same server. */
+  async claimOnce(tx: DbOrTx, name: string, holder: string, ttlMs: number): Promise<boolean> {
+    const now = this.clock.now();
+    const expiresAt = new Date(now.getTime() + ttlMs);
+    const rows = await tx.insert(leases).values({ name, holder, expiresAt })
+      .onConflictDoUpdate({ target: leases.name, set: { holder, expiresAt }, setWhere: lte(leases.expiresAt, now) })
+      .returning({ name: leases.name });
+    return rows.length === 1;
+  }
+
+  async consumeOnce(tx: DbOrTx, name: string, holder: string): Promise<boolean> {
+    const rows = await tx.delete(leases)
+      .where(and(eq(leases.name, name), eq(leases.holder, holder), gt(leases.expiresAt, this.clock.now())))
+      .returning({ name: leases.name });
+    return rows.length === 1;
+  }
 
   /** Takes or renews the lease; true if this instance now holds it until `ttlMs` from now. */
   async tryAcquire(name: string, ttlMs: number): Promise<boolean> {
