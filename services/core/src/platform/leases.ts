@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gt, lt, lte, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, like, lt, lte, or } from 'drizzle-orm';
 import { Clock } from './clock.js';
 import { DB, type Db, type DbOrTx } from './database.js';
 import { newId } from './ids.js';
@@ -19,6 +19,17 @@ export class Leases {
     @Inject(DB) private readonly db: Db,
     private readonly clock: Clock,
   ) {}
+
+  /** Bound each sweep and recheck expiry on delete in case another instance renewed a slot. */
+  async pruneExpiredDoorCycles(): Promise<number> {
+    const now = this.clock.now();
+    const expired = and(like(leases.name, 'sim-door:%'), lte(leases.expiresAt, now));
+    const batch = this.db.select({ name: leases.name }).from(leases)
+      .where(expired).orderBy(leases.expiresAt, leases.name).limit(100);
+    const removed = await this.db.delete(leases)
+      .where(and(expired, inArray(leases.name, batch))).returning({ name: leases.name });
+    return removed.length;
+  }
 
   /** A one-use lease cannot be renewed, even by the same server. */
   async claimOnce(tx: DbOrTx, name: string, holder: string, ttlMs: number): Promise<boolean> {
