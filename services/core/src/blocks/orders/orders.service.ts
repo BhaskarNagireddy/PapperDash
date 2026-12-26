@@ -98,6 +98,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
 
   async recoverSimulations(): Promise<void> {
     if (!this.config.simulatedQueue || !this.config.devPayments) return;
+    await this.leases.pruneExpiredDoorCycles();
     const cutoff = this.lockerCutoff();
     let cursor = '';
     for (;;) {
