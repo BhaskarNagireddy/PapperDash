@@ -2,6 +2,8 @@ import type { OrderStateChanged } from '@papperdash/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OrdersService } from '../src/blocks/orders/index.js';
 import { StationsService } from '../src/blocks/stations/index.js';
+import { leases } from '../src/platform/platform.schema.js';
+import { Leases } from '../src/platform/leases.js';
 import { Outbox } from '../src/platform/events.js';
 import { readyDocument, signUp, startHarness, STATION, testDatabase, type Harness } from './harness.js';
 
@@ -78,12 +80,21 @@ describe('simulated queue through checkout and the outbox', () => {
     try {
       const opened = await door(token, 'open').expect(200);
       expect(opened.body.lockerId).toMatch(/^L-\d{2}$/);
+      const recovery = peer.app.get(OrdersService);
+      const doorRows = async () => (await h.db.select({ name: leases.name }).from(leases))
+        .filter((row) => row.name.startsWith(`sim-door:${order.id}:`));
+      await recovery.recoverSimulations();
+      expect(await doorRows()).toHaveLength(1);
       await door(token, 'open', peer).expect(409);
       await door(token, 'close', peer).send({ nonce: 'wrong' }).expect(409);
       expect((await order.states()).at(-1)).toBe('Ready');
 
       h.clock.advance(60_000);
       peer.clock.advance(60_000);
+      await door(token, 'close', peer).send({ nonce: opened.body.nonce }).expect(409);
+      await Promise.all([recovery.recoverSimulations(), h.app.get(OrdersService).recoverSimulations()]);
+      expect(await doorRows()).toHaveLength(0);
+      expect((await order.states()).at(-1)).toBe('Ready');
       await door(token, 'close', peer).send({ nonce: opened.body.nonce }).expect(409);
       const renewed = await door(token, 'open', peer).expect(200);
       expect(renewed.body.nonce).not.toBe(opened.body.nonce);
@@ -95,6 +106,19 @@ describe('simulated queue through checkout and the outbox', () => {
     } finally {
       await peer.close();
     }
+  });
+
+  it('bounds abandoned cycle cleanup and preserves unrelated expired leases', async () => {
+    const manager = h.app.get(Leases);
+    const names = Array.from({ length: 101 }, (_, index) => `sim-door:abandoned:${index}`);
+    await h.db.insert(leases).values([...names, 'unrelated-test-job'].map((name) => ({
+      name, holder: 'test', expiresAt: h.clock.now(),
+    })));
+    expect(await manager.pruneExpiredDoorCycles()).toBe(100);
+    expect(await manager.pruneExpiredDoorCycles()).toBe(1);
+    expect(await manager.pruneExpiredDoorCycles()).toBe(0);
+    const remaining = await h.db.select({ name: leases.name }).from(leases);
+    expect(remaining).toContainEqual({ name: 'unrelated-test-job' });
   });
 
   it('assigns distinct lockers under competing recovery and reuses a collected slot', async () => {
