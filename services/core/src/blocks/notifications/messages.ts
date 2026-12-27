@@ -1,10 +1,11 @@
 import type { Locale, Money } from '@papperdash/contracts';
 
 /** The order emails a customer gets. Templates carry the order reference and amounts only — never file names or contents. */
-export const ORDER_EMAIL_KINDS = ['paid', 'ready', 'out-for-delivery', 'refunded'] as const;
+export const ORDER_EMAIL_KINDS = ['paid', 'ready', 'pickup-24', 'pickup-44', 'out-for-delivery', 'refunded'] as const;
 export type OrderEmailKind = (typeof ORDER_EMAIL_KINDS)[number];
 
 export interface OrderEmailInput {
+  pickupDeadline?: Date;
   reference: string;
   orderUrl: string;
   /** Order total for `paid`; refunded amount for `refunded`. */
@@ -27,6 +28,22 @@ interface Copy {
 
 function copy(kind: OrderEmailKind, locale: Locale, input: OrderEmailInput): Copy {
   const ref = input.reference;
+  if (kind === 'pickup-24' || kind === 'pickup-44') {
+    const sv = locale === 'sv';
+    const deadline = input.pickupDeadline?.toLocaleString(sv ? 'sv-SE' : 'en-GB', {
+      timeZone: 'Europe/Stockholm', dateStyle: 'medium', timeStyle: 'short',
+    });
+    const final = kind === 'pickup-44';
+    return sv ? {
+      subject: `${final ? 'Sista påminnelsen' : 'Påminnelse'} om hämtning av ${ref}`,
+      lines: [`Din beställning ${ref} väntar i ett skåp.`, deadline ? `Hämta den senast ${deadline} (svensk tid).` : 'Se hämtningstiden i din beställning.'],
+      linkLabel: 'Se din beställning',
+    } : {
+      subject: `${final ? 'Final reminder' : 'Reminder'} to collect ${ref}`,
+      lines: [`Order ${ref} is waiting in a locker.`, deadline ? `Collect it by ${deadline} (Swedish time).` : 'Check your order for the pickup deadline.'],
+      linkLabel: 'View your order',
+    };
+  }
   const amount = input.amount ? formatMoney(locale, input.amount) : null;
   if (locale === 'sv') {
     switch (kind) {
