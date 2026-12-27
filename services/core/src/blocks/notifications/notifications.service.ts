@@ -1,10 +1,12 @@
-import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { EmailProvider, Money, OrderStateChanged, RefundIssued } from '@papperdash/contracts';
 import { eq } from 'drizzle-orm';
 import { Clock } from '../../platform/clock.js';
 import { APP_CONFIG, type AppConfig } from '../../platform/config.js';
 import { DB, type Db } from '../../platform/database.js';
 import { EMAIL_PROVIDER } from '../../platform/email.js';
+import { PeriodicJob } from '../../platform/periodic.js';
+import { Leases } from '../../platform/leases.js';
 import { EventBus } from '../../platform/events.js';
 import { IdentityService } from '../identity/index.js';
 import { OrdersService } from '../orders/index.js';
@@ -29,10 +31,13 @@ const STATE_EMAILS: Partial<Record<OrderStateChanged['payload']['to'], OrderEmai
  * never addresses, file names or file contents.
  */
 @Injectable()
-export class NotificationsService implements OnModuleInit {
+export class NotificationsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(NotificationsService.name);
 
+  private readonly reminders = new PeriodicJob('Pickup reminders', this.log);
+
   constructor(
+    private readonly leases: Leases,
     @Inject(DB) private readonly db: Db,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider,
@@ -43,9 +48,40 @@ export class NotificationsService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
+    if (this.config.simulatedQueue && this.config.devPayments && !this.config.email && this.config.outboxPollMs > 0) {
+      this.reminders.start(60000, () => this.leases.runExclusive('pickup-reminders', 60000, () => this.remindPickups()));
+    }
     const own = { transactional: false };
     this.bus.subscribe<OrderStateChanged>('orders.OrderStateChanged', 'notifications.order-email', (e) => this.onOrderState(e), own);
     this.bus.subscribe<RefundIssued>('payments.RefundIssued', 'notifications.refund-email', (e) => this.onRefund(e), own);
+  }
+
+  onModuleDestroy() {
+    return this.reminders.stop();
+  }
+
+  async remindPickups(): Promise<void> {
+    if (!this.config.simulatedQueue || !this.config.devPayments || this.config.email) return;
+    let cursor = '';
+    const now = this.clock.now();
+    for (;;) {
+      const ids = await this.orders.pendingPickupIds(cursor, now);
+      for (const id of ids) {
+        cursor = id;
+        const order = await this.orders.getById(id);
+        if (!order || order.state !== 'Ready') continue;
+        const ready = Date.parse(order.updatedAt);
+        const hours = (this.clock.now().getTime() - ready) / 3600000;
+        if (hours < 24 || hours >= 48) continue;
+        const kind = hours >= 44 ? 'pickup-44' : 'pickup-24';
+        try {
+          await this.sendOnce(`${kind}:${id}:${ready}`, kind, id, { pickupDeadline: new Date(ready + 48 * 3600000) });
+        } catch {
+          this.log.warn(`Pickup reminder failed for order ${id}. Will retry while eligible.`);
+        }
+      }
+      if (ids.length < 100) return;
+    }
   }
 
   private async onOrderState(event: OrderStateChanged): Promise<void> {
@@ -70,7 +106,7 @@ export class NotificationsService implements OnModuleInit {
     dedupeKey: string,
     kind: OrderEmailKind,
     orderId: string,
-    extra: { amount?: Money; fullRefund?: boolean },
+    extra: { pickupDeadline?: Date; amount?: Money; fullRefund?: boolean },
   ): Promise<void> {
     const order = await this.orders.getById(orderId);
     const contact = order ? await this.identity.contactFor(order.customerId) : null;
@@ -78,6 +114,8 @@ export class NotificationsService implements OnModuleInit {
       this.log.warn(`No recipient for ${kind} email for order ${orderId}; skipping`);
       return;
     }
+    if (extra.pickupDeadline && (order.state !== 'Ready' || order.fulfilment !== 'locker' ||
+      Date.parse(order.updatedAt) + 48 * 3600000 !== extra.pickupDeadline.getTime() || this.clock.now() >= extra.pickupDeadline)) return;
     const inserted = await this.db
       .insert(sentNotifications)
       .values({ dedupeKey, orderId, kind, sentAt: this.clock.now() })
@@ -85,6 +123,7 @@ export class NotificationsService implements OnModuleInit {
       .returning();
     if (!inserted.length) return; // already sent (redelivery or retry after a crash)
     const message = orderEmail(kind, contact.locale, {
+      pickupDeadline: extra.pickupDeadline,
       reference: order.reference,
       orderUrl: `${this.config.publicWebUrl}/${contact.locale}/orders/${order.id}`,
       amount: extra.amount ?? order.total,
