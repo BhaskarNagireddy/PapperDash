@@ -389,6 +389,16 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** For other blocks acting on behalf of the system (payments, fulfilment). Not exposed over HTTP. */
+  async pendingPickupIds(after: string, now: Date): Promise<string[]> {
+    const hour = 3600000;
+    const rows = await this.db.select({ id: orders.id }).from(orders)
+      .where(and(gt(orders.id, after), eq(orders.state, 'Ready'), eq(orders.fulfilment, 'locker'),
+        gt(orders.updatedAt, new Date(now.getTime() - 48 * hour)),
+        lte(orders.updatedAt, new Date(now.getTime() - 24 * hour))))
+      .orderBy(asc(orders.id)).limit(100);
+    return rows.map((row) => row.id);
+  }
+
   async getById(orderId: string): Promise<OrderView | null> {
     const row = await this.find(orderId);
     return row ? toView(row) : null;
