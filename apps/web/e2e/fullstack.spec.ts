@@ -155,3 +155,28 @@ test('leave the payment page without paying, then cancel the order', async ({ pa
   await page.getByRole('button', { name: 'Avbryt beställningen' }).click();
   await expect(page.getByText('Avbruten', { exact: true })).toBeVisible();
 });
+
+test('phone confirms a real station challenge only after consent and rejects replay', async ({ page, request }) => {
+  const address = email('station');
+  await signUp(page, address, 'ett långt lösenord');
+  await page.goto(await linkFor(address, 'verify-email'));
+  await expect(page.getByRole('status')).toContainText('E-postadressen är bekräftad');
+  await logIn(page, address, 'ett långt lösenord');
+  const headers = { 'x-station-id': 'qa-station', 'x-station-key': 'synthetic-station-playwright-only' };
+  const path = 'http://localhost:4000/v1/auth/qr/challenges';
+  const created = await request.post(path, { headers });
+  expect(created.status()).toBe(201);
+  const challenge = await created.json();
+  await page.goto(challenge.qrUrl);
+  const approve = page.getByRole('button', { name: 'Godkänn inloggning' });
+  await expect(approve).toBeVisible();
+  await expect(page).toHaveURL(/\/sv\/qr$/);
+  const poll = async () => (await request.get(`${path}/${challenge.id}`, { headers })).json();
+  expect((await poll()).status).toBe('pending');
+  await approve.click();
+  await expect(page.getByText(/Inloggningen är godkänd/)).toBeVisible();
+  expect((await poll()).token).toBeTruthy();
+  await page.goto(challenge.qrUrl.replace('/qr#', '/en/qr#'));
+  await page.getByRole('button', { name: 'Approve sign-in' }).click();
+  await expect(page.getByText(/invalid or expired/)).toBeVisible();
+});

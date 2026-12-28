@@ -34,7 +34,7 @@ export default defineConfig({
             url: 'http://localhost:4000/health/ready',
             reuseExistingServer: false,
             timeout: 60_000,
-            env: { DATABASE_URL: fullstack, PORT: '4000', NODE_ENV: 'development', COOKIE_SECURE: 'false', PUBLIC_WEB_URL: 'http://localhost:3000', NO_COLOR: '1', ORDERING_ENABLED: 'true' },
+            env: { DATABASE_URL: fullstack, PORT: '4000', NODE_ENV: 'development', COOKIE_SECURE: 'false', PUBLIC_WEB_URL: 'http://localhost:3000', NO_COLOR: '1', ORDERING_ENABLED: 'true', STATION_KEYS: JSON.stringify({ 'qa-station': 'synthetic-station-playwright-only' }) },
           },
         ]
       : []),

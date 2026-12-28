@@ -72,7 +72,7 @@ describe('QR sign-in at a station', () => {
   it('station shows QR → phone approves → station gets a one-time session bound to that station', async () => {
     const { token: phone, user } = await signUp(h, 'qr@example.se');
     const created = await station(h.http().post('/v1/auth/qr/challenges')).expect(201);
-    expect(created.body.qrUrl).toMatch(/^https:\/\/papperdash\.test\/qr\/[A-Za-z0-9_-]{40,}$/);
+    expect(created.body.qrUrl).toMatch(/^https:\/\/papperdash\.test\/qr#\/[A-Za-z0-9_-]{40,}$/);
     const qrToken = created.body.qrUrl.split('/').pop();
 
     const pending = await station(h.http().get(`/v1/auth/qr/challenges/${created.body.id}`)).expect(200);
