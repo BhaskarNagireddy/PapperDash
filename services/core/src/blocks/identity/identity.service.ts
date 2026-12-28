@@ -259,7 +259,7 @@ export class IdentityService {
       expiresAt: new Date(now.getTime() + QR_CHALLENGE_TTL_SECONDS * 1000),
     };
     await this.db.insert(qrChallenges).values(row);
-    return { id: row.id, stationId, status: 'pending', expiresAt: row.expiresAt.toISOString(), qrUrl: `${this.config.publicWebUrl}/qr/${token}` };
+    return { id: row.id, stationId, status: 'pending', expiresAt: row.expiresAt.toISOString(), qrUrl: `${this.config.publicWebUrl}/qr#/${token}` };
   }
 
   /** Called from the customer's phone, where they are signed in with email + password. */
