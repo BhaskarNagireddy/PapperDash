@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PapperDash · Simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f4;color:#142c31;font:18px/1.5 system-ui;display:grid;place-items:center;min-height:100svh}
+main{width:min(92vw,480px);padding:clamp(22px,6vw,42px);border-radius:26px;background:white;box-shadow:0 12px 50px #173f4510}
+header{display:flex;align-items:center;justify-content:space-between;font-weight:750}small{color:#176459;letter-spacing:.1em}
+h1{font-size:clamp(30px,6vw,42px);line-height:1.12;letter-spacing:-.04em;margin:28px 0 12px}
+button{border:none;background:#142c31;color:white;border-radius:16px;padding:17px;font:inherit;font-weight:650;cursor:pointer;width:100%}
+#lang{padding:10px;width:auto;background:#edf5f2;color:#142c31;font-size:16px}button:disabled{opacity:.55}p{margin:0 0 28px}
+</style>
+<main><header>PapperDash <button id="lang">English</button></header><small>SIMULATOR</small>
+<section aria-live="polite"><h1></h1><p></p></section><button id="action"></button></main>
+<script nonce="SESSION_NONCE">
+const action=document.querySelector('#action'), lang=document.querySelector('#lang');
+let en=false, state='ready', locker='';
+function render(){
+  document.documentElement.lang=en?'en':'sv';
+  lang.textContent=en?'Svenska':'English';
+  const copy={
+    ready:[['Hämta din beställning','Öppna skåpet och ta ut din beställning.','Öppna mitt skåp'],['Collect your order','Open the locker and take your order.','Open my locker']],
+    open:[['Skåp '+locker,'Ta ut din beställning och stäng luckan.','Simulera stängd lucka'],['Locker '+locker,'Take your order and close the door.','Simulate door closure']],
+    done:[['Klart!','Din beställning är hämtad.'],['All done','Your order has been collected.']],
+    error:[['Kontrollera din order','Kontrollera statusen på mobilen. Kontakta support om du behöver hjälp.'],['Check your order','Check the status on your phone. Contact support if you need help.']]
+  }[state][Number(en)];
+  document.querySelector('h1').textContent=copy[0];
+  document.querySelector('p').textContent=copy[1];
+  action.hidden=!copy[2]; action.textContent=copy[2]||'';
+}
+action.onclick=async()=>{
+  action.disabled=true;
+  try{
+    const response=await fetch(state==='ready'?'/open':'/close',{method:'POST',headers:{'x-cycle':'SESSION_NONCE'}});
+    if(!response.ok)throw Error();
+    const data=await response.json();
+    locker=data.lockerId||'';
+    state=data.collected?'done':'open';
+  }catch{state='error'}
+  render();action.disabled=false;
+};
+lang.onclick=()=>{en=!en;render()};
+render();
+</script></html>
