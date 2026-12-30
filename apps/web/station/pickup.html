@@ -10,14 +10,20 @@ button{border:none;background:#142c31;color:white;border-radius:16px;padding:17p
 #lang{padding:10px;width:auto;background:#edf5f2;color:#142c31;font-size:16px}button:disabled{opacity:.55}p{margin:0 0 28px}
 </style>
 <main><header>PapperDash <button id="lang">English</button></header><small>SIMULATOR</small>
-<section aria-live="polite"><h1></h1><p></p></section><button id="action"></button></main>
+<section aria-live="polite"><h1></h1><p></p></section><p><a id="approval" target="_blank" rel="noopener noreferrer" hidden></a></p><button id="action"></button></main>
 <script nonce="SESSION_NONCE">
 const action=document.querySelector('#action'), lang=document.querySelector('#lang');
-let en=false, state='ready', locker='';
+let en=false, state='INITIAL_STATE', locker='';
 function render(){
   document.documentElement.lang=en?'en':'sv';
   lang.textContent=en?'Svenska':'English';
+  const link=document.querySelector('#approval');
+  link.hidden=state!=='waiting';
+  link.textContent=en?'Open approval in a new tab':'Öppna godkännandet i en ny flik';
+  if(link.hidden)link.removeAttribute('href');
   const copy={
+    start:[['Logga in','Skapa en engångslänk för den här simuleringen.','Starta'],['Sign in','Create a one-time link for this simulation.','Start']],
+    waiting:[['Väntar på godkännande','Godkänn i den andra fliken och kom sedan tillbaka hit.','Kontrollera status'],['Waiting for approval','Approve in the other tab, then return here.','Check status']],
     ready:[['Hämta din beställning','Öppna skåpet och ta ut din beställning.','Öppna mitt skåp'],['Collect your order','Open the locker and take your order.','Open my locker']],
     open:[['Skåp '+locker,'Ta ut din beställning och stäng luckan.','Simulera stängd lucka'],['Locker '+locker,'Take your order and close the door.','Simulate door closure']],
     done:[['Klart!','Din beställning är hämtad.'],['All done','Your order has been collected.']],
@@ -30,11 +36,12 @@ function render(){
 action.onclick=async()=>{
   action.disabled=true;
   try{
-    const response=await fetch(state==='ready'?'/open':'/close',{method:'POST',headers:{'x-cycle':'SESSION_NONCE'}});
+    const response=await fetch(({start:'/challenge',waiting:'/claim',ready:'/open',open:'/close'})[state],{method:'POST',headers:{'x-cycle':'SESSION_NONCE'}});
     if(!response.ok)throw Error();
     const data=await response.json();
     locker=data.lockerId||'';
-    state=data.collected?'done':'open';
+    if(data.approval)document.querySelector('#approval').href=data.approval;
+    state=data.approval||data.pending?'waiting':data.approved?'ready':data.collected?'done':'open';
   }catch{state='error'}
   render();action.disabled=false;
 };
