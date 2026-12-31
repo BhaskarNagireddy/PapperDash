@@ -155,3 +155,50 @@ test('leave the payment page without paying, then cancel the order', async ({ pa
   await page.getByRole('button', { name: 'Avbryt beställningen' }).click();
   await expect(page.getByText('Avbruten', { exact: true })).toBeVisible();
 });
+
+test('station approval is single-use and cannot unlock a missing order', async ({ page, browser }) => {
+  const address = email('kiosk');
+  await signUp(page, address, 'ett långt lösenord');
+  await page.goto(await linkFor(address, 'verify-email'));
+  await expect(page.getByRole('status')).toContainText('E-postadressen är bekräftad');
+  await logIn(page, address, 'ett långt lösenord');
+
+  // Load the standalone Node simulator without sharing customer cookies with the kiosk.
+  const { pickupServer } = await import('../station/' + 'pickup.mjs');
+  const server = pickupServer({
+    station: 'qa-station', key: 'synthetic-station-playwright-only', order: 'ord_00000000000000000000000000',
+  });
+  const kiosk = await browser.newPage();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    await kiosk.goto('http://127.0.0.1:' + server.address().port);
+    const click = (name: string) => kiosk.getByRole('button', { name, exact: true }).click();
+    await click('English');
+    await click('Start');
+    const link = kiosk.getByRole('link');
+    await expect(link).toBeVisible();
+    const url = new URL((await link.getAttribute('href'))!);
+    expect(url.origin + url.pathname).toBe('http://localhost:3000/qr');
+    const pending = kiosk.waitForResponse(response => response.url().endsWith('/claim'));
+    await click('Check status');
+    expect(await (await pending).json()).toEqual({ pending: true });
+
+    const approve = () => page.request.post('/v1/auth/qr/approve', {
+      data: { token: url.hash.slice(2) }, headers: { origin: 'http://localhost:3000' },
+    });
+    expect((await approve()).ok()).toBe(true);
+    await click('Check status');
+    await expect(kiosk.getByText('Collect your order')).toBeVisible();
+    await expect(link).toHaveCount(0);
+    expect((await approve()).status()).toBe(410);
+    await click('Open my locker');
+    await expect(kiosk.getByRole('heading')).toHaveText('Check your order');
+    await expect(kiosk.getByRole('button', { name: 'Simulate door closure' })).toHaveCount(0);
+  } finally {
+    server.close();
+    await kiosk.close();
+  }
+});
