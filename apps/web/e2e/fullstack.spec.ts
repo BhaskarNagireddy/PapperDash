@@ -182,18 +182,26 @@ test('station approval is single-use and cannot unlock a missing order', async (
     await expect(link).toBeVisible();
     const url = new URL((await link.getAttribute('href'))!);
     expect(url.origin + url.pathname).toBe('http://localhost:3000/qr');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(url.href);
+    const approveButton = page.getByRole('button', { name: 'Godkänn inloggning' });
+    await expect(approveButton).toBeVisible();
+    await expect(page).toHaveURL('http://localhost:3000/sv/qr');
+    // Visiting the phone link must never grant access without explicit consent.
     const pending = kiosk.waitForResponse(response => response.url().endsWith('/claim'));
     await click('Check status');
     expect(await (await pending).json()).toEqual({ pending: true });
 
-    const approve = () => page.request.post('/v1/auth/qr/approve', {
-      data: { token: url.hash.slice(2) }, headers: { origin: 'http://localhost:3000' },
-    });
-    expect((await approve()).ok()).toBe(true);
+    await approveButton.click();
+    await expect(page.getByText(/Inloggningen är godkänd/)).toBeVisible();
     await click('Check status');
     await expect(kiosk.getByText('Collect your order')).toBeVisible();
     await expect(link).toHaveCount(0);
-    expect((await approve()).status()).toBe(410);
+    await page.goto(url.href.replace('/qr#', '/en/qr#'));
+    const replay = page.waitForResponse(response => response.url().endsWith('/auth/qr/approve'));
+    await page.getByRole('button', { name: 'Approve sign-in' }).click();
+    expect((await replay).status()).toBe(410);
+    await expect(page.getByText(/invalid or expired/)).toBeVisible();
     await click('Open my locker');
     await expect(kiosk.getByRole('heading')).toHaveText('Check your order');
     await expect(kiosk.getByRole('button', { name: 'Simulate door closure' })).toHaveCount(0);
