@@ -62,6 +62,47 @@ describe('simulated queue through checkout and the outbox', () => {
     expect((await order.history()).at(-1)?.reason).toMatch(/Packed in locker L-\d+; QR papperdash:\/\/collect\//);
   });
 
+  it('collects an uploaded paid PDF through the local kiosk bridge exactly once', async () => {
+    const order = await checkout('locker', STATION.id, '-bridge');
+    await order.pay();
+    const ready = ['AwaitingPayment', 'Paid', 'Queued', 'Printing', 'Printed', 'Ready'];
+    expect(await order.states()).toEqual(ready);
+    const core = await h.app.getUrl();
+    const moduleUrl = new URL('../../../apps/web/station/pickup.mjs', import.meta.url);
+    const { pickupServer } = await import(moduleUrl.href);
+    // Only redirect the sandbox port. All requests reach the running Nest app.
+    const bridge = pickupServer(
+      { station: STATION.id, key: STATION.key, order: order.id },
+      (url: string, init: RequestInit) => fetch(core + new URL(url).pathname, init),
+    );
+    try {
+      await new Promise<void>((resolve, reject) => {
+        bridge.once('error', reject);
+        bridge.listen(0, '127.0.0.1', resolve);
+      });
+      const origin = 'http://127.0.0.1:' + bridge.address().port;
+      const html = await (await fetch(origin)).text();
+      const cycle = html.match(/nonce="([^"]+)"/)?.[1];
+      if (!cycle) throw new Error('Missing kiosk cycle');
+      const post = (path: string) => fetch(origin + path, {
+        method: 'POST', headers: { origin, 'x-cycle': cycle },
+      });
+      const { approval } = await (await post('/challenge')).json() as { approval: string };
+      expect(await (await post('/claim')).json()).toEqual({ pending: true });
+      await h.http().post('/v1/auth/qr/approve').set('Authorization', 'Bearer ' + order.token)
+        .send({ token: new URL(approval).hash.slice(2) }).expect(200);
+      expect(await (await post('/claim')).json()).toEqual({ approved: true });
+      expect(await (await post('/open')).json()).toEqual({ lockerId: expect.stringMatching(/^L-\d{2}$/) });
+      expect(await order.states()).toEqual(ready);
+      expect(await (await post('/close')).json()).toEqual({ collected: true });
+      expect((await post('/close')).status).toBe(410);
+      await h.flush();
+      expect(await order.states()).toEqual([...ready, 'Collected', 'Completed']);
+    } finally {
+      bridge.close();
+    }
+  });
+
   it('requires QR station sign-in and a matching single-use door closure', async () => {
     const order = await checkout('locker', STATION.id, '-qr');
     await order.pay();
